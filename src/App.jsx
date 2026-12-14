@@ -18,7 +18,8 @@ function App() {
 
   const addTask = (e) => {
     e.preventDefault();
-    const text = newTask.trim();
+    // maxLength on the input does not stop a programmatic or pasted value, so cut here too.
+    const text = newTask.trim().slice(0, MAX_LENGTH).trimEnd();
     if (text === "") return;
     setTodoList([...todoList, { id: crypto.randomUUID(), text }]);
     setNewTask("");
