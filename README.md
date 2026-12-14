@@ -6,7 +6,7 @@ A small to-do list built with React. I wrote the first version in November 2022 
 (two commits, Create React App) and picked it up again in December 2026 to finish it properly.
 The 2022 commits are kept as they were; everything after them is the 2026 rework.
 
-![The to-do list with two tasks](docs/screenshot.png)
+![Screenshot of the to-do list](docs/screenshot.png)
 
 ## What it does today
 
@@ -24,7 +24,8 @@ The 2022 commits are kept as they were; everything after them is the 2026 rework
 - Keyboard shortcuts, listed in the app (button "Shortcuts" or the `?` key).
 - Undo and redo any change to the list, up to 100 steps.
 - Tasks stay after a reload: they are saved in the browser's `localStorage`. Nothing leaves your machine.
-- A task is at most 200 characters (longer text is cut), and long words wrap instead of stretching the page.
+- A task is at most 200 characters, counted as you see them (an emoji or an accented letter is one). Longer
+  text is cut, and long words wrap instead of stretching the page.
 
 There is no server, no account and no API key.
 
@@ -102,7 +103,8 @@ bare array of `{ id, text, done? }`; version 2 added priority and due date; vers
 [`migrate`](src/storage.ts) reads the three,
 repairs invalid fields, drops unreadable items, and is tested on each shape. A value it does not recognise,
 for example one written by a newer version, is copied to `todo-react-app:tasks:unreadable` before the app
-starts from an empty list, so it is not destroyed silently.
+starts from an empty list. If that copy fails because the storage is full, the app does not write at all: it
+shows a notice, works in memory for the session and leaves the stored value as it was.
 
 Every pure module has unit tests next to it (`src/*.test.ts`).
 
@@ -110,7 +112,7 @@ Every pure module has unit tests next to it (`src/*.test.ts`).
 
 | 2022 | Now |
 | --- | --- |
-| Create React App (`react-scripts` 5, no longer maintained) | Vite 8 and React 19 |
+| Create React App 5, no longer maintained | Vite 8 and React 19 |
 | The build failed in CI because of an unused import | `npm run build` passes |
 | The delete button received the click event instead of the task | Each task has an id and is deleted by it |
 | List items had no `key` | Keyed by task id |
@@ -131,6 +133,8 @@ Every pure module has unit tests next to it (`src/*.test.ts`).
 - TypeScript is pinned to 6.0: `typescript-eslint` 8 does not accept TypeScript 7 yet.
 - Tasks live in one browser profile; there is no sync between devices.
 - If `localStorage` is unavailable, the app works for the session and nothing is saved.
+- The "Overdue" label is computed when the list is drawn: a tab left open past midnight updates on the next
+  change.
 
 ## Roadmap
 
