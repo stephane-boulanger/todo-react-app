@@ -24,9 +24,22 @@ export type TaskAction =
   | { readonly type: "deleted"; readonly id: string }
   | { readonly type: "moved"; readonly id: string; readonly toIndex: number };
 
-/** Trims, then cuts to MAX_TEXT_LENGTH without splitting a surrogate pair. */
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+/**
+ * Trims, then keeps MAX_TEXT_LENGTH characters at most. A character is what
+ * the reader sees (a grapheme): "é" written as e + combining accent, or an
+ * emoji made of several code points, counts as one and is never cut in two.
+ */
 export function normalizeText(text: string): string {
-  return Array.from(text.trim()).slice(0, MAX_TEXT_LENGTH).join("").trimEnd();
+  let kept = "";
+  let count = 0;
+  for (const { segment } of graphemes.segment(text.trim())) {
+    if (count === MAX_TEXT_LENGTH) break;
+    kept += segment;
+    count += 1;
+  }
+  return kept.trimEnd();
 }
 
 export function isPriority(value: unknown): value is Priority {

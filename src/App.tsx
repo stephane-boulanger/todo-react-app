@@ -5,7 +5,6 @@ import { STATUS_FILTERS, countActive, filterTasks, toIsoDay } from "./filters.ts
 import type { StatusFilter } from "./filters.ts";
 import { createHistory, historyReducer } from "./history.ts";
 import { loadTasks, saveTasks } from "./storage.ts";
-import { MAX_TEXT_LENGTH } from "./tasks.ts";
 import { TaskItem } from "./TaskItem.tsx";
 
 function App() {
@@ -44,7 +43,6 @@ function App() {
           onChange={(event) => {
             setNewTask(event.target.value);
           }}
-          maxLength={MAX_TEXT_LENGTH}
           placeholder="What needs to be done?"
           autoComplete="off"
         />
