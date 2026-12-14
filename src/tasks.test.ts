@@ -1,9 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { MAX_TEXT_LENGTH, isIsoDay, isPriority, normalizeText, tasksReducer } from "./tasks.ts";
+import {
+  MAX_TAGS,
+  MAX_TEXT_LENGTH,
+  isIsoDay,
+  isPriority,
+  isTagName,
+  normalizeTags,
+  normalizeText,
+  tasksReducer,
+} from "./tasks.ts";
 import type { Task, TaskAction, TaskList } from "./tasks.ts";
 
 const task = (id: string, text: string, rest: Partial<Task> = {}): Task =>
-  Object.freeze({ id, text, done: false, priority: "normal", due: null, ...rest });
+  Object.freeze({ id, text, done: false, priority: "normal", due: null, tags: [], ...rest });
 
 const abc: TaskList = Object.freeze([
   task("a", "Alpha"),
@@ -38,6 +47,31 @@ describe("tasksReducer: added", () => {
   it("appends a new, not done task with normalized text", () => {
     const next = tasksReducer(abc, { type: "added", id: "d", text: "  Delta " });
     expect(next).toEqual([...abc, task("d", "Delta")]);
+  });
+
+  it("takes the priority, due day and tags of a quick entry", () => {
+    const next = tasksReducer(abc, {
+      type: "added",
+      id: "d",
+      text: "Delta",
+      priority: "high",
+      due: "2027-01-15",
+      tags: ["Admin", "admin", "42", "home"],
+    });
+    expect(next[3]).toEqual(
+      task("d", "Delta", { priority: "high", due: "2027-01-15", tags: ["admin", "home"] }),
+    );
+  });
+
+  it("falls back to defaults for an invalid priority or due day", () => {
+    const action = {
+      type: "added",
+      id: "d",
+      text: "Delta",
+      priority: "urgent",
+      due: "2026-02-30",
+    } as unknown as TaskAction;
+    expect(tasksReducer(abc, action)[3]).toEqual(task("d", "Delta"));
   });
 
   it.each(["", "   ", "\n\t"])("ignores blank text %j", (text) => {
@@ -142,6 +176,28 @@ describe("isIsoDay and isPriority", () => {
       false,
       false,
     ]);
+  });
+});
+
+describe("tags", () => {
+  it.each(["admin", "q4-budget", "été", "a", "a_b", "x".repeat(30)])("accepts %s", (value) => {
+    expect(isTagName(value)).toBe(true);
+  });
+
+  it.each(["", "42", "-x", "a b", "#admin", "a.b", "x".repeat(31), 7, null])(
+    "rejects %j",
+    (value) => {
+      expect(isTagName(value)).toBe(false);
+    },
+  );
+
+  it("lower-cases, removes duplicates and invalid names, keeps the order", () => {
+    expect(normalizeTags(["Home", "admin", "HOME", "42", null, "Admin"])).toEqual(["home", "admin"]);
+  });
+
+  it("keeps MAX_TAGS tags at most", () => {
+    const many = Array.from({ length: MAX_TAGS + 3 }, (_, index) => `t${String(index)}`);
+    expect(normalizeTags(many)).toEqual(many.slice(0, MAX_TAGS));
   });
 });
 

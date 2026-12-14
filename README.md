@@ -10,18 +10,59 @@ The 2022 commits are kept as they were; everything after them is the 2026 rework
 
 ## What it does today
 
-- Add a task with the button or the Enter key. Empty input is ignored; the field is cleared after each task.
+- Add a task in one line: `Call the bank tomorrow !high #admin` becomes the task "Call the bank", due tomorrow,
+  high priority, tagged `admin`. A preview under the field shows how the line is read before you add it.
+  Empty input is ignored; the field is cleared after each task.
 - Mark a task as done, edit its text in place (double-click or the Edit button; Enter saves, Escape cancels),
   or delete it.
 - Give a task a priority (low, normal, high) and a due date. A task that is not done and whose date has passed
   is labelled "Overdue".
-- Show all, active or completed tasks, and search by text. The search ignores case and accents and needs every
-  word to match. A counter shows how many tasks are left.
+- Show all, active or completed tasks, and search by text or `#tag`. The search ignores case and accents and
+  needs every word to match. A counter shows how many tasks are left.
+- Reorder tasks by dragging the handle (mouse, pen or touch) or with the up and down arrows on the handle.
+  It also works while a filter or a search hides some tasks.
+- Keyboard shortcuts, listed in the app (button "Shortcuts" or the `?` key).
 - Undo and redo any change to the list, up to 100 steps.
 - Tasks stay after a reload: they are saved in the browser's `localStorage`. Nothing leaves your machine.
 - A task is at most 200 characters (longer text is cut), and long words wrap instead of stretching the page.
 
 There is no server, no account and no API key.
+
+## Quick entry
+
+The line is read locally by a pure function, [`parseQuickEntry`](src/quickEntry.ts). No service is called.
+
+| You type | Result |
+| --- | --- |
+| `!low`, `!normal`, `!high` anywhere | Priority; the last one wins |
+| `#name` anywhere, the name starting with a letter | Tag, in lower case (`#42` stays text) |
+| `today`, `tomorrow`, a weekday, or `2027-01-15` as the last word | Due date; a weekday is its next occurrence after today |
+| `\tomorrow`, `\#admin`, `\!high` | Kept as text, without the backslash |
+
+Some lines can be read two ways. The rules, each covered by a test case in
+[`src/quickEntry.test.ts`](src/quickEntry.test.ts):
+
+- A date word counts only as the last word: "Watch Tomorrow Never Dies" keeps its title.
+- A date word alone is the task itself: "Tomorrow" has no due date.
+- A word with punctuation or an impossible day is text: "tomorrow.", "2026-02-30".
+- If only marks were typed ("!high #admin"), the whole line becomes the text, so nothing typed is lost.
+
+Editing a task in place changes its text only; it is not read again as a quick entry.
+
+## Keyboard shortcuts
+
+| Keys | Action |
+| --- | --- |
+| `N` | Write a new task |
+| `/` | Search |
+| `Ctrl` or `⌘` + `Z` | Undo |
+| `Ctrl` or `⌘` + `Shift` + `Z`, or `Ctrl` or `⌘` + `Y` | Redo |
+| `?` | Show the list of shortcuts |
+| `Enter` | In a text field: add the task or save the edit |
+| `Esc` | While editing: cancel. In the list of shortcuts: close |
+| `↑` `↓` on a task's move handle | Move the task up or down |
+
+The first five do nothing while you type in a field, so the field's own undo keeps working.
 
 ## Run it
 
@@ -50,12 +91,15 @@ nothing returns the same array.
 step when nothing changed, and clears the redo stack after a new change. Filtering, search and the overdue rule
 are pure functions in [`src/filters.ts`](src/filters.ts); "today" is passed in as an argument.
 
-The reducer already handles `moved`; the interface for reordering is not built yet (see the roadmap).
+A drag is one `moved` action, so one undo step. When a filter hides tasks,
+[`moveTargetIndex`](src/filters.ts) turns a position in the visible list into a position in the full list.
+Global shortcuts are matched by a pure function, [`matchShortcut`](src/shortcuts.ts).
 
 ### Stored data
 
-`localStorage` holds `{ "version": 2, "tasks": [...] }` under the key `todo-react-app:tasks`. Version 1, written
-by the first 2026 releases, was a bare array of `{ id, text, done? }`. [`migrate`](src/storage.ts) reads both,
+`localStorage` holds `{ "version": 3, "tasks": [...] }` under the key `todo-react-app:tasks`. Version 1 was a
+bare array of `{ id, text, done? }`; version 2 added priority and due date; version 3 adds tags.
+[`migrate`](src/storage.ts) reads the three,
 repairs invalid fields, drops unreadable items, and is tested on each shape. A value it does not recognise,
 for example one written by a newer version, is copied to `todo-react-app:tasks:unreadable` before the app
 starts from an empty list, so it is not destroyed silently.
@@ -72,14 +116,16 @@ Every pure module has unit tests next to it (`src/*.test.ts`).
 | List items had no `key` | Keyed by task id |
 | Empty tasks were accepted, the field kept its text | Input is trimmed, empty input ignored, field cleared |
 | Tasks were lost on reload | Saved in `localStorage`, with a versioned format |
-| Add and delete only | Complete, edit, priority, due date, filters, search, undo and redo |
+| Add and delete only | Complete, edit, priority, due date, tags, filters, search, reorder, undo and redo |
+| Mouse only | One-line quick entry and keyboard shortcuts |
 | JavaScript, no tests, no CI | TypeScript in strict mode, unit tests, lint and CI on every pull request |
 | Default Create React App README | This file |
 
 ## Known limits
 
-- The tests cover the pure modules (reducer, history, filters, storage format), not the React components or
-  the browser.
+- The tests cover the pure modules (reducer, history, filters, storage format, quick entry, shortcuts), not the
+  React components or the browser.
+- Quick entry reads English words only, and dates only as `YYYY-MM-DD`.
 - The undo history is kept in memory: it is empty after a reload.
 - Two tabs open on the app do not sync; the last one to save wins.
 - TypeScript is pinned to 6.0: `typescript-eslint` 8 does not accept TypeScript 7 yet.
@@ -88,4 +134,4 @@ Every pure module has unit tests next to it (`src/*.test.ts`).
 
 ## Roadmap
 
-One-line quick entry, keyboard shortcuts, reordering, offline support, end-to-end tests and an accessibility pass.
+Offline support and a public demo, end-to-end tests, an accessibility pass and a visual pass.

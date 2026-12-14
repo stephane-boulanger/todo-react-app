@@ -1,55 +1,90 @@
 import "./App.css";
-import { useEffect, useReducer, useState } from "react";
-import type { SyntheticEvent } from "react";
-import { STATUS_FILTERS, countActive, filterTasks, toIsoDay } from "./filters.ts";
+import { useEffect, useReducer, useRef, useState } from "react";
+import {
+  STATUS_FILTERS,
+  countActive,
+  filterTasks,
+  moveTargetIndex,
+  toIsoDay,
+} from "./filters.ts";
 import type { StatusFilter } from "./filters.ts";
 import { createHistory, historyReducer } from "./history.ts";
+import { QuickAdd } from "./QuickAdd.tsx";
+import { matchShortcut } from "./shortcuts.ts";
+import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
 import { loadTasks, saveTasks } from "./storage.ts";
-import { MAX_TEXT_LENGTH } from "./tasks.ts";
 import { TaskItem } from "./TaskItem.tsx";
+import { useReorder } from "./useReorder.ts";
+
+function isTextField(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || target.matches("input:not([type=checkbox]), textarea, select"))
+  );
+}
 
 function App() {
   const [history, dispatch] = useReducer(historyReducer, undefined, () =>
     createHistory(loadTasks()),
   );
   const tasks = history.present;
-  const [newTask, setNewTask] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [query, setQuery] = useState("");
+  const newTaskRef = useRef<HTMLInputElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const helpRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     saveTasks(tasks);
   }, [tasks]);
 
-  const addTask = (event: SyntheticEvent) => {
-    event.preventDefault();
-    dispatch({ type: "added", id: crypto.randomUUID(), text: newTask });
-    if (newTask.trim() !== "") setNewTask("");
-  };
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (helpRef.current?.open === true) return;
+      const shortcut = matchShortcut(event, isTextField(event.target));
+      if (shortcut === undefined) return;
+      event.preventDefault();
+      if (shortcut === "newTask") newTaskRef.current?.focus();
+      if (shortcut === "search") searchRef.current?.focus();
+      if (shortcut === "undo") dispatch({ type: "undone" });
+      if (shortcut === "redo") dispatch({ type: "redone" });
+      if (shortcut === "help") helpRef.current?.showModal();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
 
   const visible = filterTasks(tasks, { status, query });
   const active = countActive(tasks);
   const today = toIsoDay(new Date());
 
+  const { handleProps, rowState } = useReorder(visible, (id, visibleIndex) => {
+    const toIndex = moveTargetIndex(tasks, visible, id, visibleIndex);
+    if (toIndex !== undefined) dispatch({ type: "moved", id, toIndex });
+  });
+
   return (
     <main className="App">
-      <h1>To-do list</h1>
-      <form className="addTask" onSubmit={addTask}>
-        <label htmlFor="new-task" className="visuallyHidden">
-          New task
-        </label>
-        <input
-          id="new-task"
-          value={newTask}
-          onChange={(event) => {
-            setNewTask(event.target.value);
-          }}
-          maxLength={MAX_TEXT_LENGTH}
-          placeholder="What needs to be done?"
-          autoComplete="off"
-        />
-        <button type="submit">Add Task</button>
-      </form>
+      <header className="appHeader">
+        <h1>To-do list</h1>
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => helpRef.current?.showModal()}
+        >
+          Shortcuts <kbd>?</kbd>
+        </button>
+      </header>
+
+      <QuickAdd
+        today={today}
+        inputRef={newTaskRef}
+        onAdd={(entry) => {
+          dispatch({ type: "added", id: crypto.randomUUID(), ...entry });
+        }}
+      />
 
       <div className="toolbar">
         <div className="filters" role="group" aria-label="Show">
@@ -72,12 +107,13 @@ function App() {
         </label>
         <input
           id="search"
+          ref={searchRef}
           type="search"
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
           }}
-          placeholder="Search"
+          placeholder="Search text or #tag"
           autoComplete="off"
         />
         <div className="historyButtons">
@@ -116,11 +152,20 @@ function App() {
         <p className="empty">No task matches the current filter.</p>
       ) : (
         <ul className="list">
-          {visible.map((task) => (
-            <TaskItem key={task.id} task={task} today={today} dispatch={dispatch} />
+          {visible.map((task, index) => (
+            <TaskItem
+              key={task.id}
+              task={task}
+              today={today}
+              dispatch={dispatch}
+              rowState={rowState(index)}
+              handleProps={handleProps(task.id)}
+            />
           ))}
         </ul>
       )}
+
+      <ShortcutsDialog dialogRef={helpRef} />
     </main>
   );
 }

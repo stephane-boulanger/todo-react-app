@@ -4,14 +4,14 @@ import { MAX_TEXT_LENGTH } from "./tasks.ts";
 import type { TaskList } from "./tasks.ts";
 
 const current: TaskList = [
-  { id: "a", text: "Alpha", done: true, priority: "high", due: "2026-12-31" },
-  { id: "b", text: "Bravo", done: false, priority: "normal", due: null },
+  { id: "a", text: "Alpha", done: true, priority: "high", due: "2026-12-31", tags: ["admin"] },
+  { id: "b", text: "Bravo", done: false, priority: "normal", due: null, tags: [] },
 ];
 
 describe("migrate: version 1 (bare array)", () => {
   it("reads a list saved by the first release, without done", () => {
     expect(migrate([{ id: "a", text: "Alpha" }])).toEqual([
-      { id: "a", text: "Alpha", done: false, priority: "normal", due: null },
+      { id: "a", text: "Alpha", done: false, priority: "normal", due: null, tags: [] },
     ]);
   });
 
@@ -21,8 +21,8 @@ describe("migrate: version 1 (bare array)", () => {
       { id: "b", text: "Bravo", done: false },
     ];
     expect(migrate(saved)).toEqual([
-      { id: "a", text: "Alpha", done: true, priority: "normal", due: null },
-      { id: "b", text: "Bravo", done: false, priority: "normal", due: null },
+      { id: "a", text: "Alpha", done: true, priority: "normal", due: null, tags: [] },
+      { id: "b", text: "Bravo", done: false, priority: "normal", due: null, tags: [] },
     ]);
   });
 
@@ -31,7 +31,19 @@ describe("migrate: version 1 (bare array)", () => {
   });
 });
 
-describe("migrate: version 2", () => {
+describe("migrate: version 2 (no tags)", () => {
+  it("adds an empty tag list and keeps the other fields", () => {
+    const stored = {
+      version: 2,
+      tasks: [{ id: "a", text: "Alpha", done: true, priority: "high", due: "2026-12-31" }],
+    };
+    expect(migrate(stored)).toEqual([
+      { id: "a", text: "Alpha", done: true, priority: "high", due: "2026-12-31", tags: [] },
+    ]);
+  });
+});
+
+describe("migrate: version 3", () => {
   it("round-trips what serialize writes", () => {
     expect(migrate(JSON.parse(serialize(current)))).toEqual(current);
   });
@@ -42,22 +54,33 @@ describe("migrate: version 2", () => {
 
   it("repairs fields with an invalid value", () => {
     const stored = {
-      version: 2,
-      tasks: [{ id: "a", text: "  Alpha ", done: "yes", priority: "urgent", due: "2026-02-30" }],
+      version: 3,
+      tasks: [
+        {
+          id: "a",
+          text: "  Alpha ",
+          done: "yes",
+          priority: "urgent",
+          due: "2026-02-30",
+          tags: ["Admin", 42, "admin", "a b"],
+        },
+        { id: "b", text: "Bravo", tags: "admin" },
+      ],
     };
     expect(migrate(stored)).toEqual([
-      { id: "a", text: "Alpha", done: false, priority: "normal", due: null },
+      { id: "a", text: "Alpha", done: false, priority: "normal", due: null, tags: ["admin"] },
+      { id: "b", text: "Bravo", done: false, priority: "normal", due: null, tags: [] },
     ]);
   });
 
   it("cuts a text longer than the limit", () => {
-    const stored = { version: 2, tasks: [{ id: "a", text: "x".repeat(5000) }] };
+    const stored = { version: 3, tasks: [{ id: "a", text: "x".repeat(5000) }] };
     expect(migrate(stored)?.[0]?.text).toHaveLength(MAX_TEXT_LENGTH);
   });
 
   it("drops unreadable items and keeps the others in order", () => {
     const stored = {
-      version: 2,
+      version: 3,
       tasks: [
         current[0],
         null,
@@ -73,7 +96,7 @@ describe("migrate: version 2", () => {
 
   it("keeps the first of two items with the same id", () => {
     const stored = {
-      version: 2,
+      version: 3,
       tasks: [
         { id: "a", text: "First" },
         { id: "a", text: "Second" },
@@ -83,7 +106,7 @@ describe("migrate: version 2", () => {
   });
 
   it("does not keep extra fields", () => {
-    const stored = { version: 2, tasks: [{ ...current[1], admin: true }] };
+    const stored = { version: 3, tasks: [{ ...current[1], admin: true }] };
     expect(migrate(stored)).toEqual([current[1]]);
   });
 });
@@ -96,11 +119,12 @@ describe("migrate: unknown shapes", () => {
     "tasks",
     {},
     { tasks: [] },
-    { version: 2 },
-    { version: 2, tasks: "none" },
-    { version: "2", tasks: [] },
+    { version: 3 },
+    { version: 3, tasks: "none" },
+    { version: "3", tasks: [] },
     { version: 1, tasks: [] },
-    { version: 3, tasks: [] },
+    { version: 0, tasks: [] },
+    { version: 4, tasks: [] },
     { version: 99, tasks: [{ id: "a", text: "From a newer release" }] },
   ])("gives undefined for %j", (value) => {
     expect(migrate(value)).toBeUndefined();
