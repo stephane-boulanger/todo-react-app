@@ -78,8 +78,8 @@ function App() {
       </header>
       {store.readOnly && (
         <p className="notice" role="alert">
-          The tasks saved in this browser could not be read, and there is no room to keep a copy of them. They are
-          left untouched: what you do now is not saved.
+          The tasks saved in this browser could not be read or copied aside. They are left untouched: what you do
+          now is not saved.
         </p>
       )}
 
