@@ -32,8 +32,10 @@ self.addEventListener("fetch", (event) => {
     (async () => {
       const cache = await caches.open(CACHE);
       const isPage = request.mode === "navigate";
+      // ignoreVary: the stored files are the build itself, whatever headers the request carries
+      // (a server answering "Vary: Origin" would otherwise hide them from module scripts).
       const cached =
-        (await cache.match(request, { ignoreSearch: isPage })) ??
+        (await cache.match(request, { ignoreSearch: isPage, ignoreVary: true })) ??
         // Any other page address inside the scope (index.html for example) is the same single page.
         (isPage ? await cache.match(new URL("./", self.location).href) : undefined);
       return cached ?? fetch(request);
