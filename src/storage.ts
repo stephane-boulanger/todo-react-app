@@ -72,28 +72,64 @@ function parse(raw: string): TaskList | undefined {
   }
 }
 
-/**
- * Storage that is unavailable (private mode, quota) gives an empty list.
- * A value that cannot be read is copied to UNREADABLE_KEY before the app
- * overwrites it, so nothing is destroyed silently.
- */
-export function loadTasks(): TaskList {
+export type StorageLike = Pick<Storage, "getItem" | "setItem">;
+
+/** The browser's localStorage, or undefined when access is refused (some private modes). */
+export function browserStorage(): StorageLike | undefined {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw === null) return [];
-    const tasks = parse(raw);
-    if (tasks !== undefined) return tasks;
-    localStorage.setItem(UNREADABLE_KEY, raw);
-    return [];
+    return localStorage;
   } catch {
-    return [];
+    return undefined;
   }
 }
 
-export function saveTasks(tasks: TaskList): void {
+export interface TaskStore {
+  /** Tasks read when the store was opened. */
+  readonly initial: TaskList;
+  /**
+   * True when the stored value could neither be read nor copied aside.
+   * The store then never writes, so that value stays as it was.
+   */
+  readonly readOnly: boolean;
+  save(tasks: TaskList): void;
+}
+
+/**
+ * Reads the stored tasks once and returns the way to save them.
+ *
+ * - No storage, or a failing one (private mode, quota): the app works for the session.
+ * - A value that cannot be read is first copied to UNREADABLE_KEY. If that copy
+ *   fails too (quota), the store becomes read-only instead of overwriting the value.
+ */
+export function openTaskStore(storage: StorageLike | undefined): TaskStore {
+  let initial: TaskList = [];
+  let readOnly = false;
   try {
-    localStorage.setItem(STORAGE_KEY, serialize(tasks));
+    const raw = storage?.getItem(STORAGE_KEY) ?? null;
+    const tasks = raw === null ? [] : parse(raw);
+    if (tasks !== undefined) {
+      initial = tasks;
+    } else if (raw !== null) {
+      try {
+        storage?.setItem(UNREADABLE_KEY, raw);
+      } catch {
+        readOnly = true;
+      }
+    }
   } catch {
-    // The list still works for the current session.
+    // Reading failed: start empty; saving is attempted and may fail the same way.
   }
+
+  return {
+    initial,
+    readOnly,
+    save(tasks) {
+      if (readOnly) return;
+      try {
+        storage?.setItem(STORAGE_KEY, serialize(tasks));
+      } catch {
+        // The list still works for the current session.
+      }
+    },
+  };
 }

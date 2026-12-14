@@ -14,7 +14,7 @@ import type { HistoryAction } from "./history.ts";
 import { QuickAdd } from "./QuickAdd.tsx";
 import { matchShortcut } from "./shortcuts.ts";
 import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
-import { loadTasks, saveTasks } from "./storage.ts";
+import { browserStorage, openTaskStore } from "./storage.ts";
 import { TaskItem } from "./TaskItem.tsx";
 import { useReorder } from "./useReorder.ts";
 
@@ -26,9 +26,8 @@ function isTextField(target: EventTarget | null): boolean {
 }
 
 function App() {
-  const [history, dispatch] = useReducer(historyReducer, undefined, () =>
-    createHistory(loadTasks()),
-  );
+  const [store] = useState(() => openTaskStore(browserStorage()));
+  const [history, dispatch] = useReducer(historyReducer, store.initial, createHistory);
   const tasks = history.present;
   // Text of the live region. "count" makes two identical sentences in a row different,
   // otherwise a screen reader stays silent the second time.
@@ -45,8 +44,8 @@ function App() {
   const helpRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    saveTasks(tasks);
-  }, [tasks]);
+    store.save(tasks);
+  }, [store, tasks]);
 
   useEffect(() => {
     const target = focusAfterDelete.current;
@@ -114,6 +113,12 @@ function App() {
           Shortcuts <kbd>?</kbd>
         </button>
       </header>
+      {store.readOnly && (
+        <p className="notice" role="alert">
+          The tasks saved in this browser could not be read, and there is no room to keep a copy of them. They are
+          left untouched: what you do now is not saved.
+        </p>
+      )}
 
       <QuickAdd
         today={today}
