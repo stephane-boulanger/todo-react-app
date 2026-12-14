@@ -8,11 +8,13 @@ export interface QuickEntry {
   readonly tags: readonly string[];
 }
 
-const PRIORITY_MARKS: Readonly<Record<string, Priority>> = {
-  "!low": "low",
-  "!normal": "normal",
-  "!high": "high",
-};
+// A Map, not an object: looking up a typed word such as "constructor" in an object
+// would find the property inherited from Object.prototype.
+const PRIORITY_MARKS: ReadonlyMap<string, Priority> = new Map([
+  ["!low", "low"],
+  ["!normal", "normal"],
+  ["!high", "high"],
+]);
 
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
@@ -54,7 +56,7 @@ export function parseQuickEntry(input: string, today: string): QuickEntry {
   let priority: Priority = "normal";
 
   for (const token of input.trim().split(/\s+/).filter(Boolean)) {
-    const mark = PRIORITY_MARKS[token.toLowerCase()];
+    const mark = PRIORITY_MARKS.get(token.toLowerCase());
     if (token.startsWith("\\") && token.length > 1) {
       words.push({ value: token.slice(1), literal: true });
     } else if (mark !== undefined) {

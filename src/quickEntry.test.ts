@@ -64,6 +64,11 @@ const cases: [input: string, expected: Expected][] = [
   ["!high #admin", ["!high #admin", "normal", null, []]],
   ["#admin", ["#admin", "normal", null, []]],
   ["!low", ["!low", "normal", null, []]],
+  // Words that are also property names of every JavaScript object stay text.
+  ["Fix the constructor bug", ["Fix the constructor bug", "normal", null, []]],
+  ["constructor", ["constructor", "normal", null, []]],
+  ["Call toString then valueOf", ["Call toString then valueOf", "normal", null, []]],
+  ["Remove __proto__ hasOwnProperty", ["Remove __proto__ hasOwnProperty", "normal", null, []]],
   // Empty input.
   ["", ["", "normal", null, []]],
   ["   ", ["", "normal", null, []]],
