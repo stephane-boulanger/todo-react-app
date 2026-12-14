@@ -4,21 +4,20 @@ import type { SyntheticEvent } from "react";
 import { STATUS_FILTERS, countActive, filterTasks, toIsoDay } from "./filters.ts";
 import type { StatusFilter } from "./filters.ts";
 import { createHistory, historyReducer } from "./history.ts";
-import { loadTasks, saveTasks } from "./storage.ts";
+import { browserStorage, openTaskStore } from "./storage.ts";
 import { TaskItem } from "./TaskItem.tsx";
 
 function App() {
-  const [history, dispatch] = useReducer(historyReducer, undefined, () =>
-    createHistory(loadTasks()),
-  );
+  const [store] = useState(() => openTaskStore(browserStorage()));
+  const [history, dispatch] = useReducer(historyReducer, store.initial, createHistory);
   const tasks = history.present;
   const [newTask, setNewTask] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [query, setQuery] = useState("");
 
   useEffect(() => {
-    saveTasks(tasks);
-  }, [tasks]);
+    store.save(tasks);
+  }, [store, tasks]);
 
   const addTask = (event: SyntheticEvent) => {
     event.preventDefault();
@@ -33,6 +32,12 @@ function App() {
   return (
     <main className="App">
       <h1>To-do list</h1>
+      {store.readOnly && (
+        <p className="notice" role="alert">
+          The tasks saved in this browser could not be read, and there is no room to keep a copy of them. They are
+          left untouched: what you do now is not saved.
+        </p>
+      )}
       <form className="addTask" onSubmit={addTask}>
         <label htmlFor="new-task" className="visuallyHidden">
           New task

@@ -6,7 +6,7 @@ A small to-do list built with React. I wrote the first version in November 2022 
 (two commits, Create React App) and picked it up again in December 2026 to finish it properly.
 The 2022 commits are kept as they were; everything after them is the 2026 rework.
 
-![The to-do list with two tasks](docs/screenshot.png)
+![Screenshot of the to-do list](docs/screenshot.png)
 
 ## What it does today
 
@@ -59,7 +59,8 @@ The reducer already handles `moved`; the interface for reordering is not built y
 by the first 2026 releases, was a bare array of `{ id, text, done? }`. [`migrate`](src/storage.ts) reads both,
 repairs invalid fields, drops unreadable items, and is tested on each shape. A value it does not recognise,
 for example one written by a newer version, is copied to `todo-react-app:tasks:unreadable` before the app
-starts from an empty list, so it is not destroyed silently.
+starts from an empty list. If that copy fails because the storage is full, the app does not write at all: it
+shows a notice, works in memory for the session and leaves the stored value as it was.
 
 Every pure module has unit tests next to it (`src/*.test.ts`).
 
@@ -86,6 +87,8 @@ Every pure module has unit tests next to it (`src/*.test.ts`).
 - TypeScript is pinned to 6.0: `typescript-eslint` 8 does not accept TypeScript 7 yet.
 - Tasks live in one browser profile; there is no sync between devices.
 - If `localStorage` is unavailable, the app works for the session and nothing is saved.
+- The "Overdue" label is computed when the list is drawn: a tab left open past midnight updates on the next
+  change.
 
 ## Roadmap
 
