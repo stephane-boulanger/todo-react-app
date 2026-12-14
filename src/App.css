@@ -46,6 +46,14 @@ a {
   text-underline-offset: 2px;
 }
 
+.notice {
+  margin: 0 0 20px;
+  padding: 10px 14px;
+  border: 1px solid var(--danger);
+  border-radius: 8px;
+  background: var(--danger-soft);
+}
+
 /* Controls */
 
 input,

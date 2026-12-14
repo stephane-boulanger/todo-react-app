@@ -37,6 +37,18 @@ describe("normalizeText", () => {
     expect(text.endsWith("😀")).toBe(true);
   });
 
+  it.each([
+    ["an emoji made of several code points", "👩‍💻"],
+    ["a letter with a combining accent", "e\u0301"],
+    ["a flag", "🇫🇷"],
+  ])("keeps %s whole at the limit", (_, character) => {
+    const text = normalizeText("x".repeat(MAX_TEXT_LENGTH - 1) + character + "tail");
+    expect(text).toBe("x".repeat(MAX_TEXT_LENGTH - 1) + character);
+    expect(normalizeText(character.repeat(MAX_TEXT_LENGTH + 5))).toBe(
+      character.repeat(MAX_TEXT_LENGTH),
+    );
+  });
+
   it("leaves no trailing space after the cut", () => {
     const text = normalizeText("x".repeat(MAX_TEXT_LENGTH - 1) + " y");
     expect(text).toBe("x".repeat(MAX_TEXT_LENGTH - 1));
@@ -231,6 +243,7 @@ describe("tasksReducer: moved", () => {
     ["a", -5, "abc"],
     ["a", 99, "bca"],
     ["c", 1.9, "acb"],
+    ["c", -0.5, "cab"],
   ])("clamps and truncates the target index (%s to %d: %s)", (id, toIndex, expected) => {
     expect(ids(tasksReducer(abc, { type: "moved", id, toIndex }))).toBe(expected);
   });
@@ -238,6 +251,17 @@ describe("tasksReducer: moved", () => {
   it("returns the same list when the task does not move", () => {
     expect(tasksReducer(abc, { type: "moved", id: "b", toIndex: 1 })).toBe(abc);
     expect(tasksReducer(abc, { type: "moved", id: "a", toIndex: Number.NaN })).toBe(abc);
+  });
+
+  it.each([Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])("ignores %d as a target", (toIndex) => {
+    expect(tasksReducer(abc, { type: "moved", id: "b", toIndex })).toBe(abc);
+  });
+
+  it("cannot move the only task of a list", () => {
+    const one: TaskList = [task("a", "Alpha")];
+    for (const toIndex of [-1, 0, 1, 5]) {
+      expect(tasksReducer(one, { type: "moved", id: "a", toIndex })).toBe(one);
+    }
   });
 
   it("keeps every task exactly once", () => {
