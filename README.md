@@ -19,7 +19,8 @@ The 2022 commits are kept as they were; everything after them is the 2026 rework
   word to match. A counter shows how many tasks are left.
 - Undo and redo any change to the list, up to 100 steps.
 - Tasks stay after a reload: they are saved in the browser's `localStorage`. Nothing leaves your machine.
-- A task is at most 200 characters (longer text is cut), and long words wrap instead of stretching the page.
+- A task is at most 200 characters, counted as you see them (an emoji or an accented letter is one). Longer
+  text is cut, and long words wrap instead of stretching the page.
 
 There is no server, no account and no API key.
 
@@ -66,7 +67,7 @@ Every pure module has unit tests next to it (`src/*.test.ts`).
 
 | 2022 | Now |
 | --- | --- |
-| Create React App (`react-scripts` 5, no longer maintained) | Vite 8 and React 19 |
+| Create React App 5, no longer maintained | Vite 8 and React 19 |
 | The build failed in CI because of an unused import | `npm run build` passes |
 | The delete button received the click event instead of the task | Each task has an id and is deleted by it |
 | List items had no `key` | Keyed by task id |
