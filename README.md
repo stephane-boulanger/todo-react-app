@@ -13,7 +13,8 @@ The 2022 commits are kept as they were; everything after them is the 2026 rework
 - Add a task with the button or the Enter key. Empty input is ignored; the field is cleared after each task.
 - Mark a task as done, or delete it.
 - Tasks stay after a reload: they are saved in the browser's `localStorage`. Nothing leaves your machine.
-- Input is limited to 200 characters, and long words wrap instead of stretching the page.
+- A task is at most 200 characters (longer text is cut when the task is added), and long words wrap instead of
+  stretching the page.
 
 There is no server, no account and no API key.
 
@@ -49,7 +50,7 @@ the rest. Both modules are covered by unit tests (`src/*.test.ts`).
 
 | 2022 | Now |
 | --- | --- |
-| Create React App (`react-scripts` 5, no longer maintained) | Vite 8 and React 19 |
+| Create React App 5, no longer maintained | Vite 8 and React 19 |
 | The build failed in CI because of an unused import | `npm run build` passes |
 | The delete button received the click event instead of the task | Each task has an id and is deleted by it |
 | List items had no `key` | Keyed by task id |
