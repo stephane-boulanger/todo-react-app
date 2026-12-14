@@ -1,5 +1,7 @@
 # To-do list
 
+**Live demo: https://stephane-boulanger.github.io/todo-react-app/**
+
 [![CI](https://github.com/stephane-boulanger/todo-react-app/actions/workflows/ci.yml/badge.svg)](https://github.com/stephane-boulanger/todo-react-app/actions/workflows/ci.yml)
 
 A small to-do list built with React. I wrote the first version in November 2022 as a learning exercise
@@ -24,6 +26,7 @@ The 2022 commits are kept as they were; everything after them is the 2026 rework
 - Keyboard shortcuts, listed in the app (button "Shortcuts" or the `?` key).
 - Undo and redo any change to the list, up to 100 steps.
 - Tasks stay after a reload: they are saved in the browser's `localStorage`. Nothing leaves your machine.
+- Works offline after the first visit, and can be installed as an app (PWA) from the browser.
 - A task is at most 200 characters (longer text is cut), and long words wrap instead of stretching the page.
 
 There is no server, no account and no API key.
@@ -106,6 +109,21 @@ starts from an empty list, so it is not destroyed silently.
 
 Every pure module has unit tests next to it (`src/*.test.ts`).
 
+## Offline
+
+The build writes a service worker, `dist/sw.js`: the list of built files and a hash of their content
+(a small Vite plugin in [`vite.config.ts`](vite.config.ts)), followed by [`src/sw.js`](src/sw.js). No library.
+
+- On the first visit the worker stores every built file. From then on the app starts from that copy, with or
+  without network. Tasks were already local, so everything works offline.
+- A new deployment changes the hash. The browser installs the new worker in the background and switches to it
+  once every tab of the app is closed, so an update appears on the visit after that.
+- The worker is registered by the production build only, not by `npm start`.
+- The build uses relative URLs, so the same `dist/` works at a domain root and under `/todo-react-app/`.
+
+The demo is deployed to GitHub Pages by [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) on each
+push to `main`, after lint, types and tests.
+
 ## What changed from the 2022 version
 
 | 2022 | Now |
@@ -118,6 +136,7 @@ Every pure module has unit tests next to it (`src/*.test.ts`).
 | Tasks were lost on reload | Saved in `localStorage`, with a versioned format |
 | Add and delete only | Complete, edit, priority, due date, tags, filters, search, reorder, undo and redo |
 | Mouse only | One-line quick entry and keyboard shortcuts |
+| Run locally only | Installable, works offline, deployed to GitHub Pages |
 | JavaScript, no tests, no CI | TypeScript in strict mode, unit tests, lint and CI on every pull request |
 | Default Create React App README | This file |
 
@@ -130,8 +149,9 @@ Every pure module has unit tests next to it (`src/*.test.ts`).
 - Two tabs open on the app do not sync; the last one to save wins.
 - TypeScript is pinned to 6.0: `typescript-eslint` 8 does not accept TypeScript 7 yet.
 - Tasks live in one browser profile; there is no sync between devices.
+- After a deployment, an open tab keeps the previous version until every tab of the app is closed.
 - If `localStorage` is unavailable, the app works for the session and nothing is saved.
 
 ## Roadmap
 
-Offline support and a public demo, end-to-end tests, an accessibility pass and a visual pass.
+End-to-end tests, an accessibility pass and a visual pass.
