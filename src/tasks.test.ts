@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { MAX_TEXT_LENGTH, normalizeText, tasksReducer } from "./tasks.ts";
-import type { TaskAction, TaskList } from "./tasks.ts";
+import { MAX_TEXT_LENGTH, isIsoDay, isPriority, normalizeText, tasksReducer } from "./tasks.ts";
+import type { Task, TaskAction, TaskList } from "./tasks.ts";
+
+const task = (id: string, text: string, rest: Partial<Task> = {}): Task =>
+  Object.freeze({ id, text, done: false, priority: "normal", due: null, ...rest });
 
 const abc: TaskList = Object.freeze([
-  Object.freeze({ id: "a", text: "Alpha", done: false }),
-  Object.freeze({ id: "b", text: "Bravo", done: true }),
-  Object.freeze({ id: "c", text: "Charlie", done: false }),
+  task("a", "Alpha"),
+  task("b", "Bravo", { done: true, priority: "high", due: "2026-12-31" }),
+  task("c", "Charlie"),
 ]);
 
-const ids = (tasks: TaskList) => tasks.map((task) => task.id).join("");
+const ids = (tasks: TaskList) => tasks.map((item) => item.id).join("");
 
 describe("normalizeText", () => {
   it("trims surrounding whitespace", () => {
@@ -25,6 +28,18 @@ describe("normalizeText", () => {
     expect(text.endsWith("😀")).toBe(true);
   });
 
+  it.each([
+    ["an emoji made of several code points", "👩‍💻"],
+    ["a letter with a combining accent", "e\u0301"],
+    ["a flag", "🇫🇷"],
+  ])("keeps %s whole at the limit", (_, character) => {
+    const text = normalizeText("x".repeat(MAX_TEXT_LENGTH - 1) + character + "tail");
+    expect(text).toBe("x".repeat(MAX_TEXT_LENGTH - 1) + character);
+    expect(normalizeText(character.repeat(MAX_TEXT_LENGTH + 5))).toBe(
+      character.repeat(MAX_TEXT_LENGTH),
+    );
+  });
+
   it("leaves no trailing space after the cut", () => {
     const text = normalizeText("x".repeat(MAX_TEXT_LENGTH - 1) + " y");
     expect(text).toBe("x".repeat(MAX_TEXT_LENGTH - 1));
@@ -34,7 +49,7 @@ describe("normalizeText", () => {
 describe("tasksReducer: added", () => {
   it("appends a new, not done task with normalized text", () => {
     const next = tasksReducer(abc, { type: "added", id: "d", text: "  Delta " });
-    expect(next).toEqual([...abc, { id: "d", text: "Delta", done: false }]);
+    expect(next).toEqual([...abc, task("d", "Delta")]);
   });
 
   it.each(["", "   ", "\n\t"])("ignores blank text %j", (text) => {
@@ -47,14 +62,14 @@ describe("tasksReducer: added", () => {
 
   it("accepts two tasks with the same text", () => {
     const next = tasksReducer(abc, { type: "added", id: "d", text: "Alpha" });
-    expect(next.map((task) => task.text)).toEqual(["Alpha", "Bravo", "Charlie", "Alpha"]);
+    expect(next.map((item) => item.text)).toEqual(["Alpha", "Bravo", "Charlie", "Alpha"]);
   });
 });
 
 describe("tasksReducer: toggled", () => {
   it("flips only the targeted task, both ways", () => {
     const once = tasksReducer(abc, { type: "toggled", id: "a" });
-    expect(once.map((task) => task.done)).toEqual([true, true, false]);
+    expect(once.map((item) => item.done)).toEqual([true, true, false]);
     const twice = tasksReducer(once, { type: "toggled", id: "a" });
     expect(twice).toEqual(abc);
   });
@@ -66,9 +81,9 @@ describe("tasksReducer: toggled", () => {
 });
 
 describe("tasksReducer: edited", () => {
-  it("replaces the text with its normalized form and keeps done", () => {
+  it("replaces the text with its normalized form and keeps the other fields", () => {
     const next = tasksReducer(abc, { type: "edited", id: "b", text: " Beta " });
-    expect(next[1]).toEqual({ id: "b", text: "Beta", done: true });
+    expect(next[1]).toEqual({ ...abc[1], text: "Beta" });
   });
 
   it("ignores blank text", () => {
@@ -77,6 +92,68 @@ describe("tasksReducer: edited", () => {
 
   it("ignores an unchanged text", () => {
     expect(tasksReducer(abc, { type: "edited", id: "b", text: "Bravo " })).toBe(abc);
+  });
+});
+
+describe("tasksReducer: prioritySet", () => {
+  it("changes only the priority of the targeted task", () => {
+    const next = tasksReducer(abc, { type: "prioritySet", id: "a", priority: "low" });
+    expect(next[0]).toEqual({ ...abc[0], priority: "low" });
+    expect(next[1]).toBe(abc[1]);
+  });
+
+  it("ignores the current priority", () => {
+    expect(tasksReducer(abc, { type: "prioritySet", id: "b", priority: "high" })).toBe(abc);
+  });
+
+  it("ignores a value that is not a priority", () => {
+    const action = { type: "prioritySet", id: "a", priority: "urgent" } as unknown as TaskAction;
+    expect(tasksReducer(abc, action)).toBe(abc);
+  });
+});
+
+describe("tasksReducer: dueSet", () => {
+  it("sets and clears the due day", () => {
+    const set = tasksReducer(abc, { type: "dueSet", id: "a", due: "2027-01-15" });
+    expect(set[0]?.due).toBe("2027-01-15");
+    const cleared = tasksReducer(set, { type: "dueSet", id: "a", due: null });
+    expect(cleared[0]?.due).toBeNull();
+  });
+
+  it.each(["tomorrow", "2026-02-30", "2026-13-01", "26-01-01", "2026-1-1", ""])(
+    "ignores the invalid day %j",
+    (due) => {
+      expect(tasksReducer(abc, { type: "dueSet", id: "a", due })).toBe(abc);
+    },
+  );
+
+  it("ignores the current due day", () => {
+    expect(tasksReducer(abc, { type: "dueSet", id: "b", due: "2026-12-31" })).toBe(abc);
+    expect(tasksReducer(abc, { type: "dueSet", id: "a", due: null })).toBe(abc);
+  });
+});
+
+describe("isIsoDay and isPriority", () => {
+  it.each(["2026-12-14", "2028-02-29", "0001-01-01"])("accepts %s", (value) => {
+    expect(isIsoDay(value)).toBe(true);
+  });
+
+  it.each(["2027-02-29", "2026-00-10", "2026-12-32", "2026-12-14T10:00", 20261214, null])(
+    "rejects %j",
+    (value) => {
+      expect(isIsoDay(value)).toBe(false);
+    },
+  );
+
+  it("knows the three priorities only", () => {
+    expect(["low", "normal", "high", "urgent", 1, null].map(isPriority)).toEqual([
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+    ]);
   });
 });
 
@@ -90,10 +167,7 @@ describe("tasksReducer: deleted", () => {
   });
 
   it("removes only one of two tasks with the same text", () => {
-    const twins: TaskList = [
-      { id: "1", text: "Same", done: false },
-      { id: "2", text: "Same", done: false },
-    ];
+    const twins: TaskList = [task("1", "Same"), task("2", "Same")];
     expect(ids(tasksReducer(twins, { type: "deleted", id: "2" }))).toBe("1");
   });
 });
@@ -113,6 +187,7 @@ describe("tasksReducer: moved", () => {
     ["a", -5, "abc"],
     ["a", 99, "bca"],
     ["c", 1.9, "acb"],
+    ["c", -0.5, "cab"],
   ])("clamps and truncates the target index (%s to %d: %s)", (id, toIndex, expected) => {
     expect(ids(tasksReducer(abc, { type: "moved", id, toIndex }))).toBe(expected);
   });
@@ -120,6 +195,17 @@ describe("tasksReducer: moved", () => {
   it("returns the same list when the task does not move", () => {
     expect(tasksReducer(abc, { type: "moved", id: "b", toIndex: 1 })).toBe(abc);
     expect(tasksReducer(abc, { type: "moved", id: "a", toIndex: Number.NaN })).toBe(abc);
+  });
+
+  it.each([Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])("ignores %d as a target", (toIndex) => {
+    expect(tasksReducer(abc, { type: "moved", id: "b", toIndex })).toBe(abc);
+  });
+
+  it("cannot move the only task of a list", () => {
+    const one: TaskList = [task("a", "Alpha")];
+    for (const toIndex of [-1, 0, 1, 5]) {
+      expect(tasksReducer(one, { type: "moved", id: "a", toIndex })).toBe(one);
+    }
   });
 
   it("keeps every task exactly once", () => {
@@ -133,6 +219,8 @@ describe("tasksReducer: purity", () => {
     { type: "added", id: "d", text: "Delta" },
     { type: "toggled", id: "a" },
     { type: "edited", id: "a", text: "Other" },
+    { type: "prioritySet", id: "a", priority: "high" },
+    { type: "dueSet", id: "a", due: "2027-01-01" },
     { type: "deleted", id: "a" },
     { type: "moved", id: "a", toIndex: 2 },
   ];
@@ -148,6 +236,8 @@ describe("tasksReducer: purity", () => {
   const unknownId: TaskAction[] = [
     { type: "toggled", id: "zz" },
     { type: "edited", id: "zz", text: "Other" },
+    { type: "prioritySet", id: "zz", priority: "high" },
+    { type: "dueSet", id: "zz", due: "2027-01-01" },
     { type: "deleted", id: "zz" },
     { type: "moved", id: "zz", toIndex: 0 },
   ];

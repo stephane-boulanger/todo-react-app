@@ -1,5 +1,5 @@
 .App {
-  max-width: 480px;
+  max-width: 640px;
   margin: 0 auto;
   padding: 24px 16px;
 }
@@ -14,17 +14,28 @@ h1 {
   gap: 8px;
 }
 
-.addTask input {
-  flex: 1;
-  min-width: 0;
-  padding: 8px 10px;
+input,
+select,
+button {
   font: inherit;
+}
+
+input:not([type="checkbox"]),
+select {
+  padding: 6px 8px;
   border: 1px solid #8c959f;
   border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  min-width: 0;
+}
+
+.addTask input {
+  flex: 1;
+  padding: 8px 10px;
 }
 
 button {
-  font: inherit;
   padding: 8px 12px;
   border: 1px solid #1f6feb;
   border-radius: 6px;
@@ -33,41 +44,92 @@ button {
   cursor: pointer;
 }
 
-button:focus-visible,
-input:focus-visible {
+button.secondary {
+  padding: 6px 10px;
+  background: #fff;
+  color: #1f2328;
+  border-color: #8c959f;
+  text-transform: capitalize;
+}
+
+button.secondary[aria-pressed="true"] {
+  background: #1f2328;
+  color: #fff;
+  border-color: #1f2328;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+:focus-visible {
   outline: 2px solid #0a3069;
   outline-offset: 2px;
 }
 
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.filters,
+.historyButtons {
+  display: flex;
+  gap: 4px;
+}
+
+.toolbar input[type="search"] {
+  flex: 1;
+  min-width: 120px;
+}
+
+.counter,
 .empty {
   color: #57606a;
 }
 
+.counter {
+  margin: 12px 0 0;
+  font-size: 0.9rem;
+}
+
 .list {
   list-style: none;
-  margin: 16px 0 0;
+  margin: 8px 0 0;
   padding: 0;
 }
 
 .task {
   display: flex;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 0;
+  gap: 8px 12px;
+  padding: 10px 0 10px 8px;
   border-bottom: 1px solid #d0d7de;
+  border-left: 4px solid transparent;
 }
 
-.taskLabel {
+.task[data-priority="high"] {
+  border-left-color: #cf222e;
+}
+
+.task[data-priority="low"] {
+  border-left-color: #d0d7de;
+}
+
+.taskMain {
   display: flex;
   align-items: flex-start;
   gap: 10px;
   min-width: 0;
-  flex: 1;
-  cursor: pointer;
+  flex: 1 1 240px;
 }
 
-.taskLabel input {
+.taskMain input[type="checkbox"] {
   flex: none;
   margin: 4px 0 0;
 }
@@ -77,9 +139,26 @@ input:focus-visible {
   overflow-wrap: anywhere;
 }
 
+.taskEdit {
+  flex: 1;
+}
+
 .done .taskText {
   text-decoration: line-through;
   color: #57606a;
+}
+
+.taskMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+
+.overdueBadge {
+  color: #a40e26;
+  font-weight: 600;
 }
 
 .deleteButton {
@@ -97,4 +176,12 @@ input:focus-visible {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+.notice {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border: 1px solid #cf222e;
+  border-radius: 6px;
+  background: #fff5f5;
 }

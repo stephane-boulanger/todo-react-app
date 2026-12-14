@@ -1,21 +1,39 @@
+import { isIsoDay, isPriority, normalizeText } from "./tasks.ts";
 import type { Task, TaskList } from "./tasks.ts";
 
 export const STORAGE_KEY = "todo-react-app:tasks";
+export const UNREADABLE_KEY = "todo-react-app:tasks:unreadable";
+export const SCHEMA_VERSION = 2;
+
+/**
+ * Stored shapes:
+ * - version 1 (2026-12, first releases): a bare array of { id, text, done? }.
+ * - version 2: { version: 2, tasks: [{ id, text, done, priority, due }] }.
+ */
+export interface StoredTasks {
+  readonly version: typeof SCHEMA_VERSION;
+  readonly tasks: TaskList;
+}
 
 function toTask(value: unknown): Task | undefined {
   if (typeof value !== "object" || value === null) return undefined;
-  const { id, text, done } = value as Record<string, unknown>;
+  const { id, text, done, priority, due } = value as Record<string, unknown>;
   if (typeof id !== "string" || typeof text !== "string") return undefined;
-  // Lists saved before tasks could be completed have no "done" field.
-  return { id, text, done: done === true };
+  const normalized = normalizeText(text);
+  if (normalized === "") return undefined;
+  return {
+    id,
+    text: normalized,
+    done: done === true,
+    priority: isPriority(priority) ? priority : "normal",
+    due: isIsoDay(due) ? due : null,
+  };
 }
 
-/** Keeps the readable tasks of a parsed stored value; anything else is dropped. */
-export function parseTasks(value: unknown): TaskList {
-  if (!Array.isArray(value)) return [];
+function toTasks(items: readonly unknown[]): TaskList {
   const seen = new Set<string>();
   const tasks: Task[] = [];
-  for (const item of value) {
+  for (const item of items) {
     const task = toTask(item);
     if (task === undefined || seen.has(task.id)) continue;
     seen.add(task.id);
@@ -24,20 +42,91 @@ export function parseTasks(value: unknown): TaskList {
   return tasks;
 }
 
-// Storage that is unavailable (private mode, quota) or unreadable gives an empty list.
-export function loadTasks(): TaskList {
+/**
+ * Turns any parsed stored value into the current task list.
+ * Returns undefined when the value is not a known version (including a
+ * version written by a newer release), so the caller can keep it aside.
+ * Inside a known version, unreadable items are dropped one by one.
+ */
+export function migrate(value: unknown): TaskList | undefined {
+  if (Array.isArray(value)) return toTasks(value); // version 1
+  if (typeof value !== "object" || value === null) return undefined;
+  const { version, tasks } = value as Record<string, unknown>;
+  if (version !== SCHEMA_VERSION || !Array.isArray(tasks)) return undefined;
+  return toTasks(tasks);
+}
+
+export function serialize(tasks: TaskList): string {
+  const stored: StoredTasks = { version: SCHEMA_VERSION, tasks };
+  return JSON.stringify(stored);
+}
+
+function parse(raw: string): TaskList | undefined {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw === null ? [] : parseTasks(JSON.parse(raw));
+    return migrate(JSON.parse(raw));
   } catch {
-    return [];
+    return undefined;
   }
 }
 
-export function saveTasks(tasks: TaskList): void {
+export type StorageLike = Pick<Storage, "getItem" | "setItem">;
+
+/** The browser's localStorage, or undefined when access is refused (some private modes). */
+export function browserStorage(): StorageLike | undefined {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+    return localStorage;
   } catch {
-    // The list still works for the current session.
+    return undefined;
   }
+}
+
+export interface TaskStore {
+  /** Tasks read when the store was opened. */
+  readonly initial: TaskList;
+  /**
+   * True when the stored value could neither be read nor copied aside.
+   * The store then never writes, so that value stays as it was.
+   */
+  readonly readOnly: boolean;
+  save(tasks: TaskList): void;
+}
+
+/**
+ * Reads the stored tasks once and returns the way to save them.
+ *
+ * - No storage, or a failing one (private mode, quota): the app works for the session.
+ * - A value that cannot be read is first copied to UNREADABLE_KEY. If that copy
+ *   fails too (quota), the store becomes read-only instead of overwriting the value.
+ */
+export function openTaskStore(storage: StorageLike | undefined): TaskStore {
+  let initial: TaskList = [];
+  let readOnly = false;
+  try {
+    const raw = storage?.getItem(STORAGE_KEY) ?? null;
+    const tasks = raw === null ? [] : parse(raw);
+    if (tasks !== undefined) {
+      initial = tasks;
+    } else if (raw !== null) {
+      try {
+        storage?.setItem(UNREADABLE_KEY, raw);
+      } catch {
+        readOnly = true;
+      }
+    }
+  } catch {
+    // Reading failed: start empty; saving is attempted and may fail the same way.
+  }
+
+  return {
+    initial,
+    readOnly,
+    save(tasks) {
+      if (readOnly) return;
+      try {
+        storage?.setItem(STORAGE_KEY, serialize(tasks));
+      } catch {
+        // The list still works for the current session.
+      }
+    },
+  };
 }
