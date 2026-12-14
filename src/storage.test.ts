@@ -207,22 +207,29 @@ describe("openTaskStore", () => {
     expect(data.get(STORAGE_KEY)).toBe(serialize(current));
   });
 
-  it("works for the session when reading throws or storage is missing", () => {
-    const throwing: StorageLike = {
+  it("does not write when reading throws, even if writing would work", () => {
+    const written: string[] = [];
+    const storage: StorageLike = {
       getItem: () => {
         throw new DOMException("denied", "SecurityError");
       },
-      setItem: () => {
-        throw new DOMException("denied", "SecurityError");
+      setItem: (key) => {
+        written.push(key);
       },
     };
-    for (const storage of [throwing, undefined]) {
-      const store = openTaskStore(storage);
-      expect(store.initial).toEqual([]);
-      expect(store.readOnly).toBe(false);
-      expect(() => {
-        store.save(current);
-      }).not.toThrow();
-    }
+    const store = openTaskStore(storage);
+    expect(store.initial).toEqual([]);
+    expect(store.readOnly).toBe(true);
+    store.save(current);
+    expect(written).toEqual([]);
+  });
+
+  it("works for the session without storage", () => {
+    const store = openTaskStore(undefined);
+    expect(store.initial).toEqual([]);
+    expect(store.readOnly).toBe(false);
+    expect(() => {
+      store.save(current);
+    }).not.toThrow();
   });
 });
