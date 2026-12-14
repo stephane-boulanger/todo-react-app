@@ -1,9 +1,15 @@
 export const MAX_TEXT_LENGTH = 200;
 
+export const PRIORITIES = ["low", "normal", "high"] as const;
+export type Priority = (typeof PRIORITIES)[number];
+
 export interface Task {
   readonly id: string;
   readonly text: string;
   readonly done: boolean;
+  readonly priority: Priority;
+  /** Calendar day as YYYY-MM-DD, or null when the task has no due date. */
+  readonly due: string | null;
 }
 
 export type TaskList = readonly Task[];
@@ -13,12 +19,32 @@ export type TaskAction =
   | { readonly type: "added"; readonly id: string; readonly text: string }
   | { readonly type: "toggled"; readonly id: string }
   | { readonly type: "edited"; readonly id: string; readonly text: string }
+  | { readonly type: "prioritySet"; readonly id: string; readonly priority: Priority }
+  | { readonly type: "dueSet"; readonly id: string; readonly due: string | null }
   | { readonly type: "deleted"; readonly id: string }
   | { readonly type: "moved"; readonly id: string; readonly toIndex: number };
 
 /** Trims, then cuts to MAX_TEXT_LENGTH without splitting a surrogate pair. */
 export function normalizeText(text: string): string {
   return Array.from(text.trim()).slice(0, MAX_TEXT_LENGTH).join("").trimEnd();
+}
+
+export function isPriority(value: unknown): value is Priority {
+  return PRIORITIES.some((priority) => priority === value);
+}
+
+/** True for a real calendar day written YYYY-MM-DD (2026-02-30 is rejected). */
+export function isIsoDay(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function update(state: TaskList, id: string, change: (task: Task) => Task): TaskList {
+  const current = state.find((task) => task.id === id);
+  if (current === undefined) return state;
+  const next = change(current);
+  return next === current ? state : state.map((task) => (task === current ? next : task));
 }
 
 /**
@@ -30,17 +56,26 @@ export function tasksReducer(state: TaskList, action: TaskAction): TaskList {
     case "added": {
       const text = normalizeText(action.text);
       if (text === "" || state.some((task) => task.id === action.id)) return state;
-      return [...state, { id: action.id, text, done: false }];
+      return [...state, { id: action.id, text, done: false, priority: "normal", due: null }];
     }
     case "toggled":
-      return state.some((task) => task.id === action.id)
-        ? state.map((task) => (task.id === action.id ? { ...task, done: !task.done } : task))
-        : state;
+      return update(state, action.id, (task) => ({ ...task, done: !task.done }));
     case "edited": {
       const text = normalizeText(action.text);
-      const current = state.find((task) => task.id === action.id);
-      if (text === "" || current === undefined || current.text === text) return state;
-      return state.map((task) => (task.id === action.id ? { ...task, text } : task));
+      return update(state, action.id, (task) =>
+        text === "" || text === task.text ? task : { ...task, text },
+      );
+    }
+    case "prioritySet":
+      return update(state, action.id, (task) =>
+        !isPriority(action.priority) || action.priority === task.priority
+          ? task
+          : { ...task, priority: action.priority },
+      );
+    case "dueSet": {
+      const { due } = action;
+      if (due !== null && !isIsoDay(due)) return state;
+      return update(state, action.id, (task) => (due === task.due ? task : { ...task, due }));
     }
     case "deleted":
       return state.some((task) => task.id === action.id)
