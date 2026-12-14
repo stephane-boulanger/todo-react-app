@@ -1,70 +1,51 @@
-# Getting Started with Create React App
+# To-do list
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+A small to-do list built with React. I wrote the first version in November 2022 as a learning exercise
+(two commits, Create React App) and picked it up again in December 2026 to finish it properly.
+The 2022 commits are kept as they were; everything after them is the 2026 rework.
 
-## Available Scripts
+![The to-do list with two tasks](docs/screenshot.png)
 
-In the project directory, you can run:
+## What it does today
 
-### `npm start`
+- Add a task with the button or the Enter key. Empty input is ignored; the field is cleared after each task.
+- Delete a task.
+- Tasks stay after a reload: they are saved in the browser's `localStorage`. Nothing leaves your machine.
+- A task is at most 200 characters (longer text is cut when the task is added), and long words wrap instead of
+  stretching the page.
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+There is no server, no account and no API key.
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+## Run it
 
-### `npm test`
+Requires Node.js `^20.19.0` or `>=22.12.0` (the range Vite 8 supports).
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+```bash
+npm install
+npm start        # development server, prints the local URL
+npm run build    # production build in dist/
+npm run preview  # serves the production build
+```
 
-### `npm run build`
+## What changed from the 2022 version
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+| 2022 | Now |
+| --- | --- |
+| Create React App 5, no longer maintained | Vite 8 and React 19 |
+| The build failed in CI because of an unused import | `npm run build` passes |
+| The delete button received the click event instead of the task | Each task has an id and is deleted by it |
+| List items had no `key` | Keyed by task id |
+| Empty tasks were accepted, the field kept its text | Input is trimmed, empty input ignored, field cleared |
+| Tasks were lost on reload | Saved in `localStorage` |
+| Default Create React App README | This file |
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+## Known limits
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+- No automated tests yet. They come with the TypeScript rework, which is the next step.
+- Tasks live in one browser profile; there is no sync between devices.
+- If `localStorage` is unavailable or holds an unreadable value, the app starts with an empty list.
 
-### `npm run eject`
+## Roadmap
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
-
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
-
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+TypeScript in strict mode with a tested reducer, more task features (complete, edit, reorder, due date),
+keyboard shortcuts, offline support, end-to-end tests and an accessibility pass.
