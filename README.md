@@ -106,8 +106,8 @@ bare array of `{ id, text, done? }`; version 2 added priority and due date; vers
 [`migrate`](src/storage.ts) reads the three,
 repairs invalid fields, drops unreadable items, and is tested on each shape. A value it does not recognise,
 for example one written by a newer version, is copied to `todo-react-app:tasks:unreadable` before the app
-starts from an empty list. If that copy fails because the storage is full, the app does not write at all: it
-shows a notice, works in memory for the session and leaves the stored value as it was.
+starts from an empty list. If that copy fails because the storage is full, or if reading itself fails, the app
+does not write at all: it shows a notice, works in memory for the session and leaves the stored value as it was.
 
 Every pure module has unit tests next to it (`src/*.test.ts`).
 
