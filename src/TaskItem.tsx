@@ -1,5 +1,5 @@
-import { useState } from "react";
-import type { Dispatch, HTMLAttributes } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { HTMLAttributes } from "react";
 import { isOverdue } from "./filters.ts";
 import type { HistoryAction } from "./history.ts";
 import { MAX_TEXT_LENGTH, PRIORITIES, isPriority } from "./tasks.ts";
@@ -8,16 +8,34 @@ import type { Task } from "./tasks.ts";
 interface TaskItemProps {
   readonly task: Task;
   readonly today: string;
-  readonly dispatch: Dispatch<HistoryAction>;
+  readonly dispatch: (action: HistoryAction) => void;
+  readonly onDelete: (id: string) => void;
   /** Extra class for the row while a task is dragged. */
   readonly rowState: string;
   readonly handleProps: HTMLAttributes<HTMLButtonElement>;
 }
 
-export function TaskItem({ task, today, dispatch, rowState, handleProps }: TaskItemProps) {
+export function TaskItem({
+  task,
+  today,
+  dispatch,
+  onDelete,
+  rowState,
+  handleProps,
+}: TaskItemProps) {
   // null: not editing. Otherwise the text being typed.
   const [draft, setDraft] = useState<string | null>(null);
   const overdue = isOverdue(task, today);
+  const editButton = useRef<HTMLButtonElement>(null);
+  // Set when the edit ends from the keyboard: the focus then returns to the Edit button.
+  const refocus = useRef(false);
+
+  useEffect(() => {
+    if (draft === null && refocus.current) {
+      refocus.current = false;
+      editButton.current?.focus();
+    }
+  }, [draft]);
 
   const save = () => {
     if (draft === null) return;
@@ -36,6 +54,7 @@ export function TaskItem({ task, today, dispatch, rowState, handleProps }: TaskI
           type="button"
           className="handle"
           aria-label={`Move task: ${task.text}`}
+          aria-keyshortcuts="ArrowUp ArrowDown"
           title="Drag, or use the up and down arrows"
           {...handleProps}
         >
@@ -70,8 +89,12 @@ export function TaskItem({ task, today, dispatch, rowState, handleProps }: TaskI
             }}
             onBlur={save}
             onKeyDown={(event) => {
+              if (event.key !== "Enter" && event.key !== "Escape") return;
+              // Without this, the same key press would go on to the Edit button that gets the focus back.
+              event.preventDefault();
+              refocus.current = true;
               if (event.key === "Enter") save();
-              if (event.key === "Escape") setDraft(null);
+              else setDraft(null);
             }}
           />
         )}
@@ -109,6 +132,7 @@ export function TaskItem({ task, today, dispatch, rowState, handleProps }: TaskI
           <button
             type="button"
             className="secondary"
+            ref={editButton}
             aria-label={`Edit task: ${task.text}`}
             onClick={() => {
               setDraft(task.text);
@@ -122,7 +146,7 @@ export function TaskItem({ task, today, dispatch, rowState, handleProps }: TaskI
           className="deleteButton"
           aria-label={`Delete task: ${task.text}`}
           onClick={() => {
-            dispatch({ type: "deleted", id: task.id });
+            onDelete(task.id);
           }}
         >
           ×

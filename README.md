@@ -81,6 +81,7 @@ npm test           # unit tests (Vitest)
 npm run lint       # ESLint, type-aware rules
 npm run typecheck  # tsc --noEmit, strict mode
 npm run check      # lint, types, tests and build, as in CI
+npm run e2e        # end-to-end tests (Playwright); first run: npx playwright install chromium
 ```
 
 ## How the state works
@@ -108,6 +109,32 @@ for example one written by a newer version, is copied to `todo-react-app:tasks:u
 starts from an empty list, so it is not destroyed silently.
 
 Every pure module has unit tests next to it (`src/*.test.ts`).
+
+## Accessibility
+
+- Everything can be done with the keyboard: adding, completing, editing, priority, due date, reordering
+  (arrows on the move handle), deleting, filters, search, undo and redo.
+- The focus is never lost: after a delete it moves to the next task (or the previous one, or the entry field);
+  after an edit ended with Enter or Escape it returns to the Edit button.
+- Each change is announced to screen readers through a live region, for example "Added: Call the bank.",
+  "Charlie: position 1 of 3.", "2 tasks shown.". The sentences come from a pure function,
+  [`describeChange`](src/announce.ts).
+- Checked automatically with axe (WCAG 2.0, 2.1 and 2.2 A and AA rules, plus best practices): no violation on
+  the empty list, a filled list, a task being edited, an empty search result and the shortcuts dialog, at 375
+  and 1280 px, with the light and the dark colour scheme requested.
+- Lighthouse: 100 in accessibility and 100 in best practices, on the mobile and the desktop profile.
+  Reports and commands are in [`docs/lighthouse`](docs/lighthouse).
+
+Not tested with a real screen reader: the announcements are checked through the DOM only.
+
+## Tests
+
+| Kind | Where | What |
+| --- | --- | --- |
+| Unit (Vitest) | `src/*.test.ts` | The pure modules: reducer, history, filters, storage format, quick entry, shortcuts, announcements |
+| End to end (Playwright, Chromium) | `e2e/*.spec.ts` | The production build in a real browser: main flows, keyboard-only flow, stored formats, offline start, axe |
+
+Both run in CI on every pull request, with lint, type check and build.
 
 ## Offline
 
@@ -137,13 +164,13 @@ push to `main`, after lint, types and tests.
 | Add and delete only | Complete, edit, priority, due date, tags, filters, search, reorder, undo and redo |
 | Mouse only | One-line quick entry and keyboard shortcuts |
 | Run locally only | Installable, works offline, deployed to GitHub Pages |
-| JavaScript, no tests, no CI | TypeScript in strict mode, unit tests, lint and CI on every pull request |
+| JavaScript, no tests, no CI | TypeScript in strict mode, unit and end-to-end tests, lint and CI on every pull request |
 | Default Create React App README | This file |
 
 ## Known limits
 
-- The tests cover the pure modules (reducer, history, filters, storage format, quick entry, shortcuts), not the
-  React components or the browser.
+- End-to-end tests run in Chromium only.
+- No test with a real screen reader.
 - Quick entry reads English words only, and dates only as `YYYY-MM-DD`.
 - The undo history is kept in memory: it is empty after a reload.
 - Two tabs open on the app do not sync; the last one to save wins.
@@ -154,4 +181,4 @@ push to `main`, after lint, types and tests.
 
 ## Roadmap
 
-End-to-end tests, an accessibility pass and a visual pass.
+A visual pass: typography, spacing, dark mode.
