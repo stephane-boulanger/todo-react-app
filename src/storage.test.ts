@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { SCHEMA_VERSION, migrate, serialize } from "./storage.ts";
+import {
+  SCHEMA_VERSION,
+  STORAGE_KEY,
+  UNREADABLE_KEY,
+  migrate,
+  openTaskStore,
+  serialize,
+} from "./storage.ts";
+import type { StorageLike } from "./storage.ts";
 import { MAX_TEXT_LENGTH } from "./tasks.ts";
 import type { TaskList } from "./tasks.ts";
 
@@ -128,5 +136,93 @@ describe("migrate: unknown shapes", () => {
     { version: 99, tasks: [{ id: "a", text: "From a newer release" }] },
   ])("gives undefined for %j", (value) => {
     expect(migrate(value)).toBeUndefined();
+  });
+});
+
+/** In-memory storage; "refuse" makes setItem throw for the chosen keys, like a full quota. */
+function fakeStorage(entries: Record<string, string>, refuse: (key: string) => boolean = () => false) {
+  const data = new Map(Object.entries(entries));
+  const storage: StorageLike = {
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, value) => {
+      if (refuse(key)) throw new DOMException("full", "QuotaExceededError");
+      data.set(key, value);
+    },
+  };
+  return { storage, data };
+}
+
+describe("openTaskStore", () => {
+  const future = JSON.stringify({ version: 99, tasks: [{ id: "n", text: "From a newer release" }] });
+
+  it("starts empty when nothing is stored, and saves", () => {
+    const { storage, data } = fakeStorage({});
+    const store = openTaskStore(storage);
+    expect(store.initial).toEqual([]);
+    expect(store.readOnly).toBe(false);
+    store.save(current);
+    expect(data.get(STORAGE_KEY)).toBe(serialize(current));
+  });
+
+  it("reads a stored list of an older version", () => {
+    const { storage } = fakeStorage({ [STORAGE_KEY]: JSON.stringify([{ id: "a", text: "Alpha" }]) });
+    expect(openTaskStore(storage).initial.map((task) => task.text)).toEqual(["Alpha"]);
+  });
+
+  it.each([future, '{"version":2,"tasks":[', "42"])(
+    "copies the unreadable value %j aside before anything is saved",
+    (raw) => {
+      const { storage, data } = fakeStorage({ [STORAGE_KEY]: raw });
+      const store = openTaskStore(storage);
+      expect(store.initial).toEqual([]);
+      expect(store.readOnly).toBe(false);
+      expect(data.get(UNREADABLE_KEY)).toBe(raw);
+      store.save(current);
+      expect(data.get(STORAGE_KEY)).toBe(serialize(current));
+      expect(data.get(UNREADABLE_KEY)).toBe(raw);
+    },
+  );
+
+  it("never overwrites an unreadable value that could not be copied aside", () => {
+    const { storage, data } = fakeStorage({ [STORAGE_KEY]: future }, (key) => key === UNREADABLE_KEY);
+    const store = openTaskStore(storage);
+    expect(store.initial).toEqual([]);
+    expect(store.readOnly).toBe(true);
+    store.save([]);
+    store.save(current);
+    expect(data.get(STORAGE_KEY)).toBe(future);
+    expect(data.has(UNREADABLE_KEY)).toBe(false);
+    // Opening again (a reload) finds the same value and stays read-only.
+    expect(openTaskStore(storage).readOnly).toBe(true);
+    expect(data.get(STORAGE_KEY)).toBe(future);
+  });
+
+  it("works for the session when every write is refused", () => {
+    const { storage, data } = fakeStorage({ [STORAGE_KEY]: serialize(current) }, () => true);
+    const store = openTaskStore(storage);
+    expect(store.initial).toEqual(current);
+    expect(() => {
+      store.save([]);
+    }).not.toThrow();
+    expect(data.get(STORAGE_KEY)).toBe(serialize(current));
+  });
+
+  it("works for the session when reading throws or storage is missing", () => {
+    const throwing: StorageLike = {
+      getItem: () => {
+        throw new DOMException("denied", "SecurityError");
+      },
+      setItem: () => {
+        throw new DOMException("denied", "SecurityError");
+      },
+    };
+    for (const storage of [throwing, undefined]) {
+      const store = openTaskStore(storage);
+      expect(store.initial).toEqual([]);
+      expect(store.readOnly).toBe(false);
+      expect(() => {
+        store.save(current);
+      }).not.toThrow();
+    }
   });
 });

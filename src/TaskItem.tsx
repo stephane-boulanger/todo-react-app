@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Dispatch, HTMLAttributes } from "react";
 import { isOverdue } from "./filters.ts";
 import type { HistoryAction } from "./history.ts";
-import { MAX_TEXT_LENGTH, PRIORITIES, isPriority } from "./tasks.ts";
+import { PRIORITIES, isPriority } from "./tasks.ts";
 import type { Task } from "./tasks.ts";
 
 interface TaskItemProps {
@@ -62,7 +62,6 @@ export function TaskItem({ task, today, dispatch, rowState, handleProps }: TaskI
           <input
             className="taskEdit"
             value={draft}
-            maxLength={MAX_TEXT_LENGTH}
             aria-label={`Edit task: ${task.text}`}
             autoFocus
             onChange={(event) => {
