@@ -145,8 +145,9 @@ The build writes a service worker, `dist/sw.js`: the list of built files and a h
 
 - On the first visit the worker stores every built file. From then on the app starts from that copy, with or
   without network. Tasks were already local, so everything works offline.
-- A new deployment changes the hash. The browser installs the new worker in the background and switches to it
-  once every tab of the app is closed, so an update appears on the visit after that.
+- A deployment that changes a built file changes the hash. The browser then installs the new worker in the
+  background, which fetches every file again from the server, and switches to it once every tab of the app is
+  closed: an update appears on the first visit after that.
 - The worker is registered by the production build only, not by `npm start`.
 - The build uses relative URLs, so the same `dist/` works at a domain root and under `/todo-react-app/`.
 
