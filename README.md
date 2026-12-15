@@ -122,7 +122,7 @@ Every pure module has unit tests next to it (`src/*.test.ts`).
   "Charlie: position 1 of 3.", "2 tasks shown.". The sentences come from a pure function,
   [`describeChange`](src/announce.ts).
 - Checked automatically with axe (WCAG 2.0, 2.1 and 2.2 A and AA rules, plus best practices): no violation on
-  the empty list, a filled list, a task being edited, an empty search result and the shortcuts dialog, at 375
+  the empty list, a filled list, a task being edited, an empty search result, the shortcuts dialog and the read-only storage notice, at 375
   and 1280 px, with the light and the dark colour scheme requested.
 - Lighthouse: 100 in accessibility and 100 in best practices, on the mobile and the desktop profile.
   Reports and commands are in [`docs/lighthouse`](docs/lighthouse).
