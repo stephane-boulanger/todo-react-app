@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays, parseDateWord, parseQuickEntry } from "./quickEntry.ts";
-import { MAX_TEXT_LENGTH } from "./tasks.ts";
+import { MAX_TEXT_LENGTH, normalizeTags } from "./tasks.ts";
 
 // A Monday.
 const today = "2026-12-14";
@@ -64,6 +64,19 @@ const cases: [input: string, expected: Expected][] = [
   ["!high #admin", ["!high #admin", "normal", null, []]],
   ["#admin", ["#admin", "normal", null, []]],
   ["!low", ["!low", "normal", null, []]],
+  // Words that are also property names of every JavaScript object stay text.
+  ["Fix the constructor bug", ["Fix the constructor bug", "normal", null, []]],
+  ["constructor", ["constructor", "normal", null, []]],
+  ["Call toString then valueOf", ["Call toString then valueOf", "normal", null, []]],
+  ["Remove __proto__ hasOwnProperty", ["Remove __proto__ hasOwnProperty", "normal", null, []]],
+  // A name that is no longer valid once in lower case is text, in the preview and in the task.
+  ["Pack #İzmir", ["Pack #İzmir", "normal", null, []]],
+  // Ten tags at most: the eleventh stays in the text.
+  [
+    "Call #a #b #c #d #e #f #g #h #i #j #k",
+    ["Call #k", "normal", null, ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"]],
+  ],
+  ["Call #a #A #b", ["Call", "normal", null, ["a", "b"]]],
   // Empty input.
   ["", ["", "normal", null, []]],
   ["   ", ["", "normal", null, []]],
@@ -78,6 +91,13 @@ describe("parseQuickEntry", () => {
     const entry = parseQuickEntry(`${"x".repeat(MAX_TEXT_LENGTH + 20)} tomorrow !high`, today);
     expect(entry.text).toHaveLength(MAX_TEXT_LENGTH);
     expect(entry).toMatchObject({ priority: "high", due: "2026-12-15" });
+  });
+
+  it("gives tags that the reducer keeps unchanged", () => {
+    for (const [input] of cases) {
+      const { tags } = parseQuickEntry(input, today);
+      expect(normalizeTags(tags)).toEqual(tags);
+    }
   });
 
   it("is a pure function of the line and of today", () => {

@@ -70,13 +70,17 @@ export function isTagName(value: unknown): value is string {
   return typeof value === "string" && TAG_NAME.test(value);
 }
 
-/** Valid tag names in lower case, each one once, MAX_TAGS at most. */
+/**
+ * Valid tag names in lower case, each one once, MAX_TAGS at most.
+ * A name is checked after lower-casing, so the result is stable: normalizing it again changes nothing
+ * (lower-casing "İ" adds a combining mark, which is not allowed in a name).
+ */
 export function normalizeTags(values: readonly unknown[]): readonly string[] {
   const tags: string[] = [];
   for (const value of values) {
-    if (!isTagName(value)) continue;
+    if (typeof value !== "string") continue;
     const tag = value.toLowerCase();
-    if (!tags.includes(tag)) tags.push(tag);
+    if (isTagName(tag) && !tags.includes(tag)) tags.push(tag);
   }
   return tags.slice(0, MAX_TAGS);
 }
