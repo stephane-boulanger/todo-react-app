@@ -109,3 +109,57 @@ test("reorders under a filter with the keyboard", async ({ page }) => {
   await page.getByRole("button", { name: "all", exact: true }).click();
   await expect(todo.texts).toHaveText(["Bravo", "Alpha", "Hidden"]);
 });
+
+test("the focus stays on a control when the focused one leaves the page or is disabled", async ({ page }) => {
+  const todo = new TodoPage(page);
+  const focusIsKept = async () => {
+    await expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(false);
+  };
+  await todo.open();
+  await todo.add("Alpha", "Bravo");
+
+  // Completing a task under "active" hides it: the focus goes to the same control of the next task.
+  await page.getByRole("button", { name: "active" }).click();
+  await page.getByLabel("Done: Alpha").focus();
+  await page.keyboard.press("Space");
+  await expect(todo.texts).toHaveText(["Bravo"]);
+  await expect(page.getByLabel("Done: Bravo")).toBeFocused();
+  // The last one leaves: the entry field.
+  await page.keyboard.press("Space");
+  await expect(todo.rows).toHaveCount(0);
+  await expect(todo.entry).toBeFocused();
+  await page.getByRole("button", { name: "all" }).click();
+
+  // Renaming a task out of the search result: the search field.
+  await todo.search.fill("alpha");
+  await page.getByRole("button", { name: "Edit task: Alpha" }).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("Coffee");
+  await page.keyboard.press("Enter");
+  await expect(todo.rows).toHaveCount(0);
+  await expect(todo.search).toBeFocused();
+  await todo.search.fill("");
+
+  // Undo until it is disabled: Redo takes the focus; and back.
+  const undo = page.getByRole("button", { name: "Undo" });
+  const redo = page.getByRole("button", { name: "Redo" });
+  await undo.focus();
+  while (await undo.isEnabled()) {
+    await page.keyboard.press("Enter");
+    await focusIsKept();
+  }
+  await expect(redo).toBeFocused();
+  while (await redo.isEnabled()) {
+    await page.keyboard.press("Enter");
+    await focusIsKept();
+  }
+  await expect(undo).toBeFocused();
+
+  // Undoing the add of the task whose handle has the focus.
+  await todo.add("Delta");
+  await todo.handle("Delta").focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(todo.texts).not.toContainText(["Delta"]);
+  await focusIsKept();
+});

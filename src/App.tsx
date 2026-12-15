@@ -25,6 +25,9 @@ function isTextField(target: EventTarget | null): boolean {
   );
 }
 
+/** The controls of a task row, in the order they are drawn. */
+const CONTROLS = "button, input, select";
+
 function App() {
   const [store] = useState(() => openTaskStore(browserStorage()));
   const [history, dispatch] = useReducer(historyReducer, store.initial, createHistory);
@@ -42,6 +45,8 @@ function App() {
   const newTaskRef = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const helpRef = useRef<HTMLDialogElement>(null);
+  const undoRef = useRef<HTMLButtonElement>(null);
+  const redoRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     store.save(tasks);
@@ -54,6 +59,47 @@ function App() {
     const row = document.querySelector(`[data-task-id="${CSS.escape(target)}"]`);
     (row?.querySelector<HTMLElement>(".deleteButton") ?? newTaskRef.current)?.focus();
   }, [tasks]);
+
+  // Focus guard. The focused control can leave the page (a task hidden by the filter, an undone add)
+  // or become disabled (Undo with nothing left to undo); the browser then drops the focus on <body>
+  // and a keyboard user has to start again from the top. "lastFocus" remembers where the focus was.
+  const lastFocus = useRef<{ element: HTMLElement; row: number; control: number } | null>(null);
+  useEffect(() => {
+    const onFocusIn = (event: FocusEvent) => {
+      const element = event.target;
+      if (!(element instanceof HTMLElement)) return;
+      const row = element.closest<HTMLElement>("[data-task-id]");
+      lastFocus.current = {
+        element,
+        row: row === null ? -1 : Array.from(document.querySelectorAll("[data-task-id]")).indexOf(row),
+        control: row === null ? -1 : Array.from(row.querySelectorAll(CONTROLS)).indexOf(element),
+      };
+    };
+    document.addEventListener("focusin", onFocusIn);
+    return () => {
+      document.removeEventListener("focusin", onFocusIn);
+    };
+  }, []);
+  // After every render, and after the effects above and those of the rows, which know better where to go.
+  useEffect(() => {
+    const last = lastFocus.current;
+    const current = document.activeElement;
+    if (last === null || (current !== null && current !== document.body && !current.matches(":disabled"))) return;
+    // Still there and usable: the user clicked outside any control, nothing to repair.
+    if (last.element.isConnected && !last.element.matches(":disabled")) return;
+    const rows = document.querySelectorAll("[data-task-id]");
+    const sameRow = last.row === -1 ? undefined : rows[Math.min(last.row, rows.length - 1)];
+    const candidates = [
+      // The same control of the task that took the place of the one that left.
+      sameRow?.querySelectorAll<HTMLElement>(CONTROLS)[last.control],
+      // Undo just used up: Redo is the only way back, and the reverse.
+      last.element === undoRef.current ? redoRef.current : undefined,
+      last.element === redoRef.current ? undoRef.current : undefined,
+      query === "" ? undefined : searchRef.current,
+      newTaskRef.current,
+    ];
+    candidates.find((candidate) => candidate != null && !candidate.matches(":disabled"))?.focus();
+  });
 
   /** Dispatches an action and tells screen readers what it did. */
   const act = (action: HistoryAction) => {
@@ -164,6 +210,7 @@ function App() {
           <button
             type="button"
             className="secondary"
+            ref={undoRef}
             disabled={history.past.length === 0}
             onClick={() => {
               act({ type: "undone" });
@@ -174,6 +221,7 @@ function App() {
           <button
             type="button"
             className="secondary"
+            ref={redoRef}
             disabled={history.future.length === 0}
             onClick={() => {
               act({ type: "redone" });

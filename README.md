@@ -116,10 +116,13 @@ Every pure module has unit tests next to it (`src/*.test.ts`).
 
 - Everything can be done with the keyboard: adding, completing, editing, priority, due date, reordering
   (arrows on the move handle), deleting, filters, search, undo and redo.
-- The focus is never lost: after a delete it moves to the next task (or the previous one, or the entry field);
-  after an edit ended with Enter or Escape it returns to the Edit button.
+- The focus stays on a control after each action. After a delete it moves to the next task (or the previous
+  one, or the entry field); after an edit ended with Enter or Escape it returns to the Edit button. When the
+  focused control leaves the page or is disabled (a task hidden by the filter, Undo with nothing left to undo),
+  it moves to the same control of the next task, to Redo or Undo, to the search field or to the entry field.
 - Each change is announced to screen readers through a live region, for example "Added: Call the bank.",
-  "Charlie: position 1 of 3.", "2 tasks shown.". The sentences come from a pure function,
+  "Charlie: position 1 of 3.", "2 tasks shown.". A position is the one in the whole list, also while a filter
+  hides tasks. The sentences come from a pure function,
   [`describeChange`](src/announce.ts).
 - Checked automatically with axe (WCAG 2.0, 2.1 and 2.2 A and AA rules, plus best practices): no violation on
   the empty list, a filled list, a task being edited, an empty search result, the shortcuts dialog and the read-only storage notice, at 375
