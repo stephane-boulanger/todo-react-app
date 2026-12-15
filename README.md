@@ -241,7 +241,7 @@ npm run e2e        # end-to-end tests (Playwright); first run: npx playwright in
 
 ## Known limits
 
-- End-to-end tests run in Chromium only. Dragging by touch was not tried on a real device.
+- End-to-end tests run in Chromium only. Dragging by touch is tested with emulated touch events, not on a real device.
 - No test with a real screen reader.
 - Quick entry reads English words only, and dates only as `YYYY-MM-DD`.
 - The undo history is kept in memory: it is empty after a reload.
