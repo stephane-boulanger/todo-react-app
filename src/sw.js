@@ -6,8 +6,14 @@ const CACHE = `todo-react-app-${VERSION}`;
 self.addEventListener("install", (event) => {
   // Every built file is stored before the worker counts as installed,
   // so the app can start without network from the next visit on.
+  // cache: "reload" asks the server, not the browser's HTTP cache: a page kept there from the
+  // previous version would otherwise be stored next to the new scripts and point at files that are gone.
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(FILES.map((file) => new URL(file, self.location).href))),
+    caches
+      .open(CACHE)
+      .then((cache) =>
+        cache.addAll(FILES.map((file) => new Request(new URL(file, self.location).href, { cache: "reload" }))),
+      ),
   );
 });
 
