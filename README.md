@@ -36,7 +36,7 @@ The line is read locally by a pure function, [`parseQuickEntry`](src/quickEntry.
 | You type | Result |
 | --- | --- |
 | `!low`, `!normal`, `!high` anywhere | Priority; the last one wins |
-| `#name` anywhere, the name starting with a letter | Tag, in lower case (`#42` stays text) |
+| `#name` anywhere, the name starting with a letter | Tag, in lower case (`#42` stays text). A name has letters, digits, `-` and `_`, 30 characters at most; a task has 10 tags at most, a further one stays in the text |
 | `today`, `tomorrow`, a weekday, or `2027-01-15` as the last word | Due date; a weekday is its next occurrence after today |
 | `\tomorrow`, `\#admin`, `\!high` | Kept as text, without the backslash |
 
@@ -119,7 +119,7 @@ Every pure module has unit tests next to it (`src/*.test.ts`).
 | Empty tasks were accepted, the field kept its text | Input is trimmed, empty input ignored, field cleared |
 | Tasks were lost on reload | Saved in `localStorage`, with a versioned format |
 | Add and delete only | Complete, edit, priority, due date, tags, filters, search, reorder, undo and redo |
-| Mouse only | One-line quick entry and keyboard shortcuts |
+| No keyboard shortcuts | One-line quick entry and keyboard shortcuts |
 | JavaScript, no tests, no CI | TypeScript in strict mode, unit tests, lint and CI on every pull request |
 | Default Create React App README | This file |
 

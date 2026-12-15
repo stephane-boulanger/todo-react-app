@@ -207,6 +207,12 @@ describe("tags", () => {
     expect(normalizeTags(["Home", "admin", "HOME", "42", null, "Admin"])).toEqual(["home", "admin"]);
   });
 
+  it("is stable: normalizing its own result changes nothing", () => {
+    const once = normalizeTags(["İzmir", "Été", "ADMIN", "ǅ"]);
+    expect(once).toEqual(["été", "admin", "ǆ"]);
+    expect(normalizeTags(once)).toEqual(once);
+  });
+
   it("keeps MAX_TAGS tags at most", () => {
     const many = Array.from({ length: MAX_TAGS + 3 }, (_, index) => `t${String(index)}`);
     expect(normalizeTags(many)).toEqual(many.slice(0, MAX_TAGS));
