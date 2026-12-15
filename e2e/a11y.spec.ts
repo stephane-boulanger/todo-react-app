@@ -51,6 +51,19 @@ for (const colorScheme of ["light", "dark"] as const) {
         await expect(page.getByRole("dialog")).toBeVisible();
         expect(await violations(page)).toEqual([]);
       });
+
+      test("the read-only storage notice has no axe violation", async ({ page }) => {
+        await page.addInitScript(() => {
+          Storage.prototype.getItem = () => {
+            throw new DOMException("denied", "SecurityError");
+          };
+        });
+        const todo = new TodoPage(page);
+        await todo.open();
+        await expect(page.getByRole("alert")).toBeVisible();
+        await todo.add("Kept for this session");
+        expect(await violations(page)).toEqual([]);
+      });
     });
   }
 }
