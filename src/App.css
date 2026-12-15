@@ -172,7 +172,9 @@ kbd {
   background: var(--accent-soft);
   color: var(--text);
   font-size: 0.8rem;
-  white-space: nowrap;
+  /* A tag can be 30 characters without a space: it wraps rather than widening the page. */
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .chip::first-letter {
@@ -198,6 +200,14 @@ kbd {
 .addTask button {
   min-height: 44px;
   padding-inline: 18px;
+}
+
+/* On a narrow screen the field takes the whole line, so its example is readable; the button goes below. */
+@media (max-width: 479px) {
+  .addTask input,
+  .addTask button {
+    flex: 1 1 100%;
+  }
 }
 
 .preview {
@@ -468,7 +478,9 @@ kbd {
   .iconButton {
     width: 44px;
   }
+}
 
+@media (pointer: coarse) and (min-width: 480px) {
   .taskMeta {
     padding-left: 84px;
   }

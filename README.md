@@ -70,10 +70,11 @@ The first five do nothing while you type in a field, so the field's own undo kee
 
 ## Design
 
-One centred column, system fonts, one accent colour; red is kept for overdue tasks, high priority and delete.
+One centred column, system fonts, one accent colour; red is kept for overdue tasks, high priority, delete and
+the storage notice.
 The dark theme follows the system setting (`prefers-color-scheme`); there is no switch in the app. Transitions
-last 120 ms and are switched off when the system asks for reduced motion. Buttons and fields are at least 44 px high on touch
-screens. Colours, radius and speed are CSS custom properties in [`src/index.css`](src/index.css); there is no
+last 120 ms and are switched off when the system asks for reduced motion. On touch screens buttons and
+fields are at least 44 px high; the checkbox stays 24 px. Under 480 px the Add button goes below the entry field. Colours, radius and speed are CSS custom properties in [`src/index.css`](src/index.css); there is no
 CSS framework.
 
 Before and after the visual pass, same data, same browser:
@@ -106,16 +107,18 @@ No server, no account, no API key, no state library. The only runtime dependenci
 | [`src/quickEntry.ts`](src/quickEntry.ts) | Parser of the one-line entry | No |
 | [`src/shortcuts.ts`](src/shortcuts.ts) | Key press to global shortcut, and the list shown in the app | No |
 | [`src/announce.ts`](src/announce.ts) | Sentence announced to screen readers after an action | No |
-| [`src/storage.ts`](src/storage.ts) | Stored format, `migrate`, `openTaskStore` | Only the storage object it is given |
+| [`src/storage.ts`](src/storage.ts) | Stored format, `migrate`, `openTaskStore`, `browserStorage` | `openTaskStore` only uses the storage object it is given; `browserStorage` is the one function that reads the global `localStorage` |
 | [`src/App.tsx`](src/App.tsx), [`TaskItem.tsx`](src/TaskItem.tsx), [`QuickAdd.tsx`](src/QuickAdd.tsx), [`ShortcutsDialog.tsx`](src/ShortcutsDialog.tsx), [`useReorder.ts`](src/useReorder.ts) | React components and the drag hook | Yes |
 | [`src/sw.js`](src/sw.js), [`vite.config.ts`](vite.config.ts) | Service worker and the build step that completes it | Yes |
 
-Every module of the first seven rows has its unit tests next to it (`src/*.test.ts`).
+Every module of the first seven rows has its unit tests next to it (`src/*.test.ts`). The Vite plugin also reads
+the built files from disk.
 
 ### State
 
-- **One pure reducer.** All task state goes through `tasksReducer`: `added`, `toggled`, `edited`,
-  `prioritySet`, `dueSet`, `deleted`, `moved`. `App` holds it with `useReducer`. The rest is interface state kept in
+- **One pure reducer.** Every change to the tasks goes through `tasksReducer`: `added`, `toggled`, `edited`,
+  `prioritySet`, `dueSet`, `deleted`, `moved`. `App` holds it with `useReducer`, wrapped by `historyReducer`; undo and redo put back a list the reducer
+  produced earlier. The rest is interface state kept in
   `useState`: text being typed, filter, drag in progress, text of the live region. A single list on a single
   screen does not need a state library.
 - **Nothing implicit goes in.** Ids are created by the component (`crypto.randomUUID()`) and passed in the
@@ -137,13 +140,15 @@ bare array of `{ id, text, done? }`; version 2 added priority and due date; vers
 - **One tolerant reader instead of a chain of migrations.** Each version only added fields, so `migrate`
   reads the three shapes with the same code: a missing or invalid field gets its default, an unreadable item
   is dropped, the others are kept in order.
-- **An unknown value is never destroyed.** A value `migrate` does not recognise, for example one written by a
+- **An unknown value is not overwritten by the app's own list.** A value `migrate` does not recognise, for example one written by a
   newer version, is copied to `todo-react-app:tasks:unreadable` before the app starts from an empty list. If
   that copy fails because the storage is full, or if reading itself fails, `openTaskStore` becomes read-only:
-  the app shows a notice, works in memory for the session and leaves the stored value as it was.
+  the app shows a notice, works in memory for the session and leaves the stored value as it was. Only one copy
+  is kept: a second unknown value replaces the first.
 - **The 200-character limit lives in the logic**, in `normalizeText`, applied by the reducer and by `migrate`.
   It counts graphemes with `Intl.Segmenter`, so an emoji or an accented letter is never cut in two. The fields
-  carry no `maxLength`: that attribute counts UTF-16 units and does not stop a pasted value.
+  carry no `maxLength`: that attribute counts UTF-16 units, so it would cut an emoji in two and disagree with
+  the limit the logic applies.
 
 ### Interface
 
@@ -152,8 +157,9 @@ bare array of `{ id, text, done? }`; version 2 added priority and due date; vers
 - **Reordering uses Pointer Events** rather than HTML drag and drop or a library: one code path for mouse, pen
   and touch, and the arrow keys on the same handle ([`useReorder.ts`](src/useReorder.ts)).
 - **The service worker is written by hand** and completed at build time, rather than generated by a PWA
-  plugin: the need is only to store the built files and serve them. It does not take over open tabs, so two
-  versions of the app never mix; the cost is that an update shows one visit later.
+  plugin: the need is only to store the built files and serve them. On a first visit it takes control of the open page at
+  once. An update waits (no `skipWaiting`) until every tab running the previous version is closed, so two
+  versions of the app never mix; the cost is that an update does not show while a tab stays open.
 - **Plain CSS with custom properties**, system fonts, no CSS framework and no font download.
 
 ### Tooling
@@ -241,7 +247,7 @@ npm run e2e        # end-to-end tests (Playwright); first run: npx playwright in
 | No keyboard shortcuts | One-line quick entry and keyboard shortcuts |
 | Run locally only | Installable, works offline, deployed to GitHub Pages |
 | JavaScript, no tests, no CI | TypeScript in strict mode, unit and end-to-end tests, lint and CI on every pull request |
-| Unstyled page | Responsive layout, dark theme, visible focus, reduced motion respected |
+| Basic styling, one fixed layout | Responsive layout, dark theme, visible focus, reduced motion respected |
 | Default Create React App README | This file |
 
 ## Known limits
@@ -255,5 +261,7 @@ npm run e2e        # end-to-end tests (Playwright); first run: npx playwright in
 - Tasks live in one browser profile; there is no sync between devices.
 - After a deployment, an open tab keeps the previous version until every tab of the app is closed.
 - If `localStorage` is unavailable, the app works for the session and nothing is saved.
+- If a save fails later, for example because the storage became full, the change stays in memory and no notice
+  is shown.
 - The "Overdue" label is computed when the list is drawn: a tab left open past midnight updates on the next
   change.
