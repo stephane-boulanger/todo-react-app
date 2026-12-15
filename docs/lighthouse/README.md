@@ -5,7 +5,7 @@
 | [mobile.html](mobile.html) | Lighthouse default: emulated mobile, simulated slow 4G | 100 | 100 |
 | [desktop.html](desktop.html) | `--preset=desktop` | 100 | 100 |
 
-Lighthouse 13.8.0, headless Chrome, on the production build served locally, 14 December 2026, after the visual pass.
+Lighthouse 13.8.0, headless Chrome, on the production build served locally, 15 December 2026, after the visual pass.
 Only the two categories above were run.
 
 ```bash
