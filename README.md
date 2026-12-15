@@ -117,8 +117,8 @@ the built files from disk.
 ### State
 
 - **One pure reducer.** Every change to the tasks goes through `tasksReducer`: `added`, `toggled`, `edited`,
-  `prioritySet`, `dueSet`, `deleted`, `moved`. `App` holds it with `useReducer`, wrapped by `historyReducer`; undo and redo put back a list the reducer
-  produced earlier. The rest is interface state kept in
+  `prioritySet`, `dueSet`, `deleted`, `moved`. `App` holds it with `useReducer`, wrapped by `historyReducer`; undo and redo restore snapshots, including the
+  initial list loaded from storage. The rest is interface state kept in
   `useState`: text being typed, filter, drag in progress, text of the live region. A single list on a single
   screen does not need a state library.
 - **Nothing implicit goes in.** Ids are created by the component (`crypto.randomUUID()`) and passed in the
@@ -147,7 +147,7 @@ bare array of `{ id, text, done? }`; version 2 added priority and due date; vers
   is kept: a second unknown value replaces the first.
 - **The 200-character limit lives in the logic**, in `normalizeText`, applied by the reducer and by `migrate`.
   It counts graphemes with `Intl.Segmenter`, so an emoji or an accented letter is never cut in two. The fields
-  carry no `maxLength`: that attribute counts UTF-16 units, so it would cut an emoji in two and disagree with
+  carry no `maxLength`: that attribute counts UTF-16 units, so it can split a multi-code-point emoji and disagree with
   the limit the logic applies.
 
 ### Interface

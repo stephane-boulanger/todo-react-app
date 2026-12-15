@@ -44,7 +44,7 @@ export function QuickAdd({ today, inputRef, onAdd }: QuickAddProps) {
         onChange={(event) => {
           setValue(event.target.value);
         }}
-        placeholder="Call the bank tomorrow !high #admin"
+        placeholder="Pay rent friday !high #home"
         autoComplete="off"
         aria-describedby="new-task-preview"
       />
