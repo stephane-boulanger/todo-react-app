@@ -8,11 +8,13 @@ export interface QuickEntry {
   readonly tags: readonly string[];
 }
 
-const PRIORITY_MARKS: Readonly<Record<string, Priority>> = {
-  "!low": "low",
-  "!normal": "normal",
-  "!high": "high",
-};
+// A Map, not an object: looking up a typed word such as "constructor" in an object
+// would find the property inherited from Object.prototype.
+const PRIORITY_MARKS: ReadonlyMap<string, Priority> = new Map([
+  ["!low", "low"],
+  ["!normal", "normal"],
+  ["!high", "high"],
+]);
 
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
@@ -43,6 +45,7 @@ export function parseDateWord(word: string, today: string): string | undefined {
  *
  * - "!low", "!normal", "!high" anywhere set the priority; the last one wins.
  * - "#name" anywhere adds a tag when the name starts with a letter ("#42" stays text).
+ *   Beyond ten tags, a further "#name" stays in the text, so the preview shows where it went.
  * - A date word is read only as the last remaining word, and only if some text is left before it,
  *   so "Watch Tomorrow Never Dies" and a task called just "Tomorrow" keep their words.
  * - A word starting with a backslash is kept as text without it: "\#admin", "\tomorrow".
@@ -54,13 +57,15 @@ export function parseQuickEntry(input: string, today: string): QuickEntry {
   let priority: Priority = "normal";
 
   for (const token of input.trim().split(/\s+/).filter(Boolean)) {
-    const mark = PRIORITY_MARKS[token.toLowerCase()];
+    const mark = PRIORITY_MARKS.get(token.toLowerCase());
     if (token.startsWith("\\") && token.length > 1) {
       words.push({ value: token.slice(1), literal: true });
     } else if (mark !== undefined) {
       priority = mark;
-    } else if (token.startsWith("#") && normalizeTags([token.slice(1)]).length === 1) {
-      tags.push(token.slice(1));
+    } else if (token.startsWith("#") && normalizeTags([...tags, token.slice(1)]).length > tags.length) {
+      tags.push(...normalizeTags([token.slice(1)]));
+    } else if (token.startsWith("#") && tags.includes(token.slice(1).toLowerCase())) {
+      // A tag typed twice is dropped, not turned into text.
     } else {
       words.push({ value: token, literal: false });
     }
@@ -75,5 +80,5 @@ export function parseQuickEntry(input: string, today: string): QuickEntry {
 
   const text = normalizeText(words.map((word) => word.value).join(" "));
   if (text === "") return { text: normalizeText(input), priority: "normal", due: null, tags: [] };
-  return { text, priority, due, tags: normalizeTags(tags) };
+  return { text, priority, due, tags };
 }
