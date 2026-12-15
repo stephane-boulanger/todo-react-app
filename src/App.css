@@ -178,6 +178,130 @@ button:disabled {
   white-space: nowrap;
 }
 
+.appHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.appHeader h1 {
+  margin: 0;
+}
+
+.addTask {
+  flex-wrap: wrap;
+}
+
+.preview {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  min-height: 1.8em;
+  font-size: 0.85rem;
+  color: #57606a;
+}
+
+.previewText {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: #1f2328;
+}
+
+.chip {
+  padding: 1px 8px;
+  border: 1px solid #d0d7de;
+  border-radius: 999px;
+  background: #f6f8fa;
+  color: #1f2328;
+  white-space: nowrap;
+}
+
+.chip::first-letter {
+  text-transform: uppercase;
+}
+
+kbd {
+  padding: 1px 5px;
+  border: 1px solid #d0d7de;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: #f6f8fa;
+  color: #1f2328;
+  font: 0.85em ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.handle {
+  flex: none;
+  padding: 0 4px;
+  border-color: transparent;
+  background: transparent;
+  color: #57606a;
+  cursor: grab;
+  touch-action: none;
+  letter-spacing: -2px;
+}
+
+.task.dragging {
+  opacity: 0.5;
+}
+
+.task.dropBefore {
+  box-shadow: 0 -3px 0 #1f6feb;
+}
+
+.task.dropAfter {
+  box-shadow: 0 3px 0 #1f6feb;
+}
+
+.shortcuts {
+  max-width: min(480px, calc(100vw - 32px));
+  border: 1px solid #8c959f;
+  border-radius: 8px;
+  padding: 20px;
+  color: inherit;
+}
+
+.shortcuts::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+
+.shortcuts h2 {
+  margin: 0 0 12px;
+  font-size: 1.2rem;
+}
+
+.shortcuts dl {
+  margin: 0 0 16px;
+}
+
+.shortcuts dl > div {
+  display: flex;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid #d0d7de;
+}
+
+.shortcuts dt {
+  flex: 0 0 150px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-content: flex-start;
+}
+
+.shortcuts dd {
+  margin: 0;
+}
+
+.handle {
+  user-select: none;
+}
+
 .notice {
   margin: 0 0 16px;
   padding: 10px 12px;

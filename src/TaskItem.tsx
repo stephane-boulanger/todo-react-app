@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Dispatch } from "react";
+import type { Dispatch, HTMLAttributes } from "react";
 import { isOverdue } from "./filters.ts";
 import type { HistoryAction } from "./history.ts";
 import { PRIORITIES, isPriority } from "./tasks.ts";
@@ -9,9 +9,12 @@ interface TaskItemProps {
   readonly task: Task;
   readonly today: string;
   readonly dispatch: Dispatch<HistoryAction>;
+  /** Extra class for the row while a task is dragged. */
+  readonly rowState: string;
+  readonly handleProps: HTMLAttributes<HTMLButtonElement>;
 }
 
-export function TaskItem({ task, today, dispatch }: TaskItemProps) {
+export function TaskItem({ task, today, dispatch, rowState, handleProps }: TaskItemProps) {
   // null: not editing. Otherwise the text being typed.
   const [draft, setDraft] = useState<string | null>(null);
   const overdue = isOverdue(task, today);
@@ -22,13 +25,22 @@ export function TaskItem({ task, today, dispatch }: TaskItemProps) {
     setDraft(null);
   };
 
-  const className = ["task", task.done ? "done" : "", overdue ? "overdue" : ""]
+  const className = ["task", task.done ? "done" : "", overdue ? "overdue" : "", rowState]
     .filter(Boolean)
     .join(" ");
 
   return (
-    <li className={className} data-priority={task.priority}>
+    <li className={className} data-priority={task.priority} data-task-id={task.id}>
       <div className="taskMain">
+        <button
+          type="button"
+          className="handle"
+          aria-label={`Move task: ${task.text}`}
+          title="Drag, or use the up and down arrows"
+          {...handleProps}
+        >
+          ⋮⋮
+        </button>
         <input
           type="checkbox"
           checked={task.done}
@@ -64,6 +76,11 @@ export function TaskItem({ task, today, dispatch }: TaskItemProps) {
         )}
       </div>
       <div className="taskMeta">
+        {task.tags.map((tag) => (
+          <span className="chip" key={tag}>
+            #{tag}
+          </span>
+        ))}
         {overdue && <span className="overdueBadge">Overdue</span>}
         <select
           value={task.priority}

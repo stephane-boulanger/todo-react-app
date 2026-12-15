@@ -10,13 +10,22 @@ export interface Task {
   readonly priority: Priority;
   /** Calendar day as YYYY-MM-DD, or null when the task has no due date. */
   readonly due: string | null;
+  /** Lower-case tag names without the leading "#", each one once. */
+  readonly tags: readonly string[];
 }
 
 export type TaskList = readonly Task[];
 
 // Ids are created by the caller, so the reducer stays a pure function of (state, action).
 export type TaskAction =
-  | { readonly type: "added"; readonly id: string; readonly text: string }
+  | {
+      readonly type: "added";
+      readonly id: string;
+      readonly text: string;
+      readonly priority?: Priority;
+      readonly due?: string | null;
+      readonly tags?: readonly string[];
+    }
   | { readonly type: "toggled"; readonly id: string }
   | { readonly type: "edited"; readonly id: string; readonly text: string }
   | { readonly type: "prioritySet"; readonly id: string; readonly priority: Priority }
@@ -53,6 +62,29 @@ export function isIsoDay(value: unknown): value is string {
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
+export const MAX_TAGS = 10;
+const TAG_NAME = /^\p{L}[\p{L}\p{N}_-]{0,29}$/u;
+
+/** A tag name starts with a letter: "admin", "q4-budget". "42" is not a tag. */
+export function isTagName(value: unknown): value is string {
+  return typeof value === "string" && TAG_NAME.test(value);
+}
+
+/**
+ * Valid tag names in lower case, each one once, MAX_TAGS at most.
+ * A name is checked after lower-casing, so the result is stable: normalizing it again changes nothing
+ * (lower-casing "İ" adds a combining mark, which is not allowed in a name).
+ */
+export function normalizeTags(values: readonly unknown[]): readonly string[] {
+  const tags: string[] = [];
+  for (const value of values) {
+    if (typeof value !== "string") continue;
+    const tag = value.toLowerCase();
+    if (isTagName(tag) && !tags.includes(tag)) tags.push(tag);
+  }
+  return tags.slice(0, MAX_TAGS);
+}
+
 function update(state: TaskList, id: string, change: (task: Task) => Task): TaskList {
   const current = state.find((task) => task.id === id);
   if (current === undefined) return state;
@@ -69,7 +101,17 @@ export function tasksReducer(state: TaskList, action: TaskAction): TaskList {
     case "added": {
       const text = normalizeText(action.text);
       if (text === "" || state.some((task) => task.id === action.id)) return state;
-      return [...state, { id: action.id, text, done: false, priority: "normal", due: null }];
+      return [
+        ...state,
+        {
+          id: action.id,
+          text,
+          done: false,
+          priority: isPriority(action.priority) ? action.priority : "normal",
+          due: isIsoDay(action.due) ? action.due : null,
+          tags: normalizeTags(action.tags ?? []),
+        },
+      ];
     }
     case "toggled":
       return update(state, action.id, (task) => ({ ...task, done: !task.done }));
