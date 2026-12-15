@@ -20,4 +20,11 @@ export default tseslint.config(
       },
     },
   },
+  {
+    files: ["src/sw.js"],
+    extends: [js.configs.recommended],
+    languageOptions: {
+      globals: { ...globals.serviceworker, VERSION: "readonly", FILES: "readonly" },
+    },
+  },
 );
