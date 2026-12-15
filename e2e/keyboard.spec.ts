@@ -163,3 +163,35 @@ test("the focus stays on a control when the focused one leaves the page or is di
   await expect(todo.texts).not.toContainText(["Delta"]);
   await focusIsKept();
 });
+
+test("the focus guard picks the control with the same role and never takes the focus back", async ({ page }) => {
+  const todo = new TodoPage(page);
+  await todo.open();
+  await todo.add("Tea", "TeaTwo");
+
+  // Renaming a task out of a search that still shows another one: the Edit button of that one.
+  await todo.search.fill("tea");
+  await page.getByRole("button", { name: "Edit task: Tea", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("Coffee");
+  await page.keyboard.press("Enter");
+  await expect(todo.texts).toHaveText(["TeaTwo"]);
+  await expect(page.getByRole("button", { name: "Edit task: TeaTwo" })).toBeFocused();
+  await todo.search.fill("");
+
+  // Ending an edit by clicking outside any control saves it and leaves the focus alone.
+  await page.getByRole("button", { name: "Edit task: Coffee" }).click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("Mocha");
+  await page.mouse.click(5, 5);
+  await expect(todo.texts).toHaveText(["Mocha", "TeaTwo"]);
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+
+  // Typing is never interrupted.
+  await todo.entry.focus();
+  await page.keyboard.type("Milk");
+  await expect(todo.entry).toBeFocused();
+  await expect(todo.entry).toHaveValue("Milk");
+});

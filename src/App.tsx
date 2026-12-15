@@ -25,8 +25,12 @@ function isTextField(target: EventTarget | null): boolean {
   );
 }
 
-/** The controls of a task row, in the order they are drawn. */
 const CONTROLS = "button, input, select";
+
+/** What a control of a task row does: the start of its label, "Edit task" in "Edit task: Call the bank". */
+function controlRole(control: Element): string {
+  return (control.getAttribute("aria-label") ?? "").split(":")[0] ?? "";
+}
 
 function App() {
   const [store] = useState(() => openTaskStore(browserStorage()));
@@ -62,8 +66,9 @@ function App() {
 
   // Focus guard. The focused control can leave the page (a task hidden by the filter, an undone add)
   // or become disabled (Undo with nothing left to undo); the browser then drops the focus on <body>
-  // and a keyboard user has to start again from the top. "lastFocus" remembers where the focus was.
-  const lastFocus = useRef<{ element: HTMLElement; row: number; control: number } | null>(null);
+  // and a keyboard user has to start again from the top. "lastFocus" remembers where the focus was:
+  // the element, its row, and what the control does ("Edit task", "Done"...).
+  const lastFocus = useRef<{ element: HTMLElement; row: number; role: string } | null>(null);
   useEffect(() => {
     const onFocusIn = (event: FocusEvent) => {
       const element = event.target;
@@ -72,12 +77,20 @@ function App() {
       lastFocus.current = {
         element,
         row: row === null ? -1 : Array.from(document.querySelectorAll("[data-task-id]")).indexOf(row),
-        control: row === null ? -1 : Array.from(row.querySelectorAll(CONTROLS)).indexOf(element),
+        role: controlRole(element),
       };
     };
+    // A press outside any control is the user leaving on purpose: the guard then has nothing to repair.
+    const onPointerDown = (event: PointerEvent) => {
+      if (!(event.target instanceof Element) || event.target.closest(`${CONTROLS}, label`) === null) {
+        lastFocus.current = null;
+      }
+    };
     document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("pointerdown", onPointerDown, true);
     return () => {
       document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("pointerdown", onPointerDown, true);
     };
   }, []);
   // After every render, and after the effects above and those of the rows, which know better where to go.
@@ -85,13 +98,14 @@ function App() {
     const last = lastFocus.current;
     const current = document.activeElement;
     if (last === null || (current !== null && current !== document.body && !current.matches(":disabled"))) return;
-    // Still there and usable: the user clicked outside any control, nothing to repair.
     if (last.element.isConnected && !last.element.matches(":disabled")) return;
     const rows = document.querySelectorAll("[data-task-id]");
     const sameRow = last.row === -1 ? undefined : rows[Math.min(last.row, rows.length - 1)];
     const candidates = [
-      // The same control of the task that took the place of the one that left.
-      sameRow?.querySelectorAll<HTMLElement>(CONTROLS)[last.control],
+      // The control with the same role in the task that took the place of the one that left.
+      Array.from(sameRow?.querySelectorAll<HTMLElement>(CONTROLS) ?? []).find(
+        (control) => controlRole(control) === last.role,
+      ),
       // Undo just used up: Redo is the only way back, and the reverse.
       last.element === undoRef.current ? redoRef.current : undefined,
       last.element === redoRef.current ? undoRef.current : undefined,

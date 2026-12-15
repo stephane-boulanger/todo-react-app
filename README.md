@@ -119,7 +119,8 @@ Every pure module has unit tests next to it (`src/*.test.ts`).
 - The focus stays on a control after each action. After a delete it moves to the next task (or the previous
   one, or the entry field); after an edit ended with Enter or Escape it returns to the Edit button. When the
   focused control leaves the page or is disabled (a task hidden by the filter, Undo with nothing left to undo),
-  it moves to the same control of the next task, to Redo or Undo, to the search field or to the entry field.
+  it moves to the control with the same role in the next task, to Redo or Undo, to the search field or to the
+  entry field. A click outside any control is left alone.
 - Each change is announced to screen readers through a live region, for example "Added: Call the bank.",
   "Charlie: position 1 of 3.", "2 tasks shown.". A position is the one in the whole list, also while a filter
   hides tasks. The sentences come from a pure function,
