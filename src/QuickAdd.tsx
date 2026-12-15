@@ -44,17 +44,17 @@ export function QuickAdd({ today, inputRef, onAdd }: QuickAddProps) {
         onChange={(event) => {
           setValue(event.target.value);
         }}
-        placeholder="Call the bank tomorrow !high #admin"
+        placeholder="Pay rent friday !high #home"
         autoComplete="off"
         aria-describedby="new-task-preview"
       />
       <button type="submit">Add Task</button>
       <p id="new-task-preview" className="preview">
         {entry.text === "" ? (
-          <>
+          <span>
             End with <kbd>today</kbd>, <kbd>tomorrow</kbd>, a weekday or a date like{" "}
             <kbd>2027-01-15</kbd>; add <kbd>!high</kbd> or <kbd>!low</kbd> and <kbd>#tags</kbd>.
-          </>
+          </span>
         ) : (
           <>
             <span className="previewText">{entry.text}</span>

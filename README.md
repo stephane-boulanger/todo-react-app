@@ -4,11 +4,11 @@
 
 [![CI](https://github.com/stephane-boulanger/todo-react-app/actions/workflows/ci.yml/badge.svg)](https://github.com/stephane-boulanger/todo-react-app/actions/workflows/ci.yml)
 
-A small to-do list built with React. I wrote the first version in November 2022 as a learning exercise
+A to-do list built with React and TypeScript. I wrote the first version in November 2022 as a learning exercise
 (two commits, Create React App) and picked it up again in December 2026 to finish it properly.
 The 2022 commits are kept as they were; everything after them is the 2026 rework.
 
-![Screenshot of the to-do list](docs/screenshot.png)
+![The to-do list on a wide screen, light theme](docs/screenshots/after-1440.png)
 
 ## What it does today
 
@@ -68,49 +68,107 @@ Editing a task in place changes its text only; it is not read again as a quick e
 
 The first five do nothing while you type in a field, so the field's own undo keeps working.
 
-## Run it
+## Design
 
-Requires Node.js `^22.13.0`, `^24.0.0` or `>=26.0.0`: the versions accepted by Vite 8, Vitest 5 and ESLint 10
-together. CI runs on Node 22 and 24.
+One centred column, system fonts, one accent colour; red is kept for overdue tasks, high priority, delete and
+the storage notice.
+The dark theme follows the system setting (`prefers-color-scheme`); there is no switch in the app. Transitions
+last 120 ms and are switched off when the system asks for reduced motion. On touch screens buttons and
+fields are at least 44 px high; the checkbox stays 24 px. Under 480 px the Add button goes below the entry field. Colours, radius and speed are CSS custom properties in [`src/index.css`](src/index.css); there is no
+CSS framework.
 
-```bash
-npm install
-npm start          # development server, prints the local URL
-npm run build      # production build in dist/
-npm run preview    # serves the production build
-npm test           # unit tests (Vitest)
-npm run lint       # ESLint, type-aware rules
-npm run typecheck  # tsc --noEmit, strict mode
-npm run check      # lint, types, tests and build, as in CI
-npm run e2e        # end-to-end tests (Playwright); first run: npx playwright install chromium
-```
+Before and after the visual pass, same data, same browser:
 
-## How the state works
+| Width | Before | After |
+| --- | --- | --- |
+| 375 px | <img src="docs/screenshots/before-375.png" width="240" alt="Before, 375 px wide"> | <img src="docs/screenshots/after-375.png" width="240" alt="After, 375 px wide"> |
+| 768 px | <img src="docs/screenshots/before-768.png" width="360" alt="Before, 768 px wide"> | <img src="docs/screenshots/after-768.png" width="360" alt="After, 768 px wide"> |
+| 1440 px | <img src="docs/screenshots/before-1440.png" width="360" alt="Before, 1440 px wide"> | <img src="docs/screenshots/after-1440.png" width="360" alt="After, 1440 px wide"> |
 
-All task state goes through one pure reducer, [`src/tasks.ts`](src/tasks.ts): `added`, `toggled`, `edited`,
-`prioritySet`, `dueSet`, `deleted` and `moved`. Ids are created by the caller and passed in the action, so the
-reducer has no side effect and the same `(state, action)` always gives the same result. An action that changes
-nothing returns the same array.
+| Dark theme, 1440 px | Dark theme, 375 px | Empty list, 375 px |
+| --- | --- | --- |
+| <img src="docs/screenshots/after-1440-dark.png" width="360" alt="Dark theme, 1440 px wide"> | <img src="docs/screenshots/after-375-dark.png" width="200" alt="Dark theme, 375 px wide"> | <img src="docs/screenshots/after-375-empty.png" width="200" alt="Empty list, 375 px wide"> |
 
-[`src/history.ts`](src/history.ts) wraps that reducer with undo and redo: it keeps the previous lists, adds no
-step when nothing changed, and clears the redo stack after a new change. Filtering, search and the overdue rule
-are pure functions in [`src/filters.ts`](src/filters.ts); "today" is passed in as an argument.
+End-to-end tests check the three widths for horizontal scroll (long text, edit field and dialog included), the
+dark and light page colours, the focus ring, and that no transition or animation is left under reduced motion
+([`e2e/design.spec.ts`](e2e/design.spec.ts)).
 
-A drag is one `moved` action, so one undo step. When a filter hides tasks,
-[`moveTargetIndex`](src/filters.ts) turns a position in the visible list into a position in the full list.
-Global shortcuts are matched by a pure function, [`matchShortcut`](src/shortcuts.ts).
+## Architecture and decisions
+
+No server, no account, no API key, no state library. The only runtime dependencies are `react` and `react-dom`.
+
+### Modules
+
+| Module | Role | Reads the clock, storage or DOM? |
+| --- | --- | --- |
+| [`src/tasks.ts`](src/tasks.ts) | `Task` type, `tasksReducer`, validation of text, tags, priority and day | No |
+| [`src/history.ts`](src/history.ts) | Undo and redo around the reducer | No |
+| [`src/filters.ts`](src/filters.ts) | Status filter, search, counter, overdue rule, move target under a filter | No |
+| [`src/quickEntry.ts`](src/quickEntry.ts) | Parser of the one-line entry | No |
+| [`src/shortcuts.ts`](src/shortcuts.ts) | Key press to global shortcut, and the list shown in the app | No |
+| [`src/announce.ts`](src/announce.ts) | Sentence announced to screen readers after an action | No |
+| [`src/storage.ts`](src/storage.ts) | Stored format, `migrate`, `openTaskStore`, `browserStorage` | `openTaskStore` only uses the storage object it is given; `browserStorage` is the one function that reads the global `localStorage` |
+| [`src/App.tsx`](src/App.tsx), [`TaskItem.tsx`](src/TaskItem.tsx), [`QuickAdd.tsx`](src/QuickAdd.tsx), [`ShortcutsDialog.tsx`](src/ShortcutsDialog.tsx), [`useReorder.ts`](src/useReorder.ts) | React components and the drag hook | Yes |
+| [`src/sw.js`](src/sw.js), [`vite.config.ts`](vite.config.ts) | Service worker and the build step that completes it | Yes |
+
+Every module of the first seven rows has its unit tests next to it (`src/*.test.ts`). The Vite plugin also reads
+the built files from disk.
+
+### State
+
+- **One pure reducer.** Every change to the tasks goes through `tasksReducer`: `added`, `toggled`, `edited`,
+  `prioritySet`, `dueSet`, `deleted`, `moved`. `App` holds it with `useReducer`, wrapped by `historyReducer`; undo and redo restore snapshots, including the
+  initial list loaded from storage. The rest is interface state kept in
+  `useState`: text being typed, filter, drag in progress, text of the live region. A single list on a single
+  screen does not need a state library.
+- **Nothing implicit goes in.** Ids are created by the component (`crypto.randomUUID()`) and passed in the
+  action; "today" is passed to the parser and to the overdue rule. The same input always gives the same
+  output, so tests need no mock of the clock or of randomness.
+- **No change, same array.** An action that changes nothing returns the array it received. `historyReducer`
+  relies on it to add no undo step, and React to skip the save.
+- **Undo keeps whole lists**, not inverse actions: `past`, `present`, `future`, capped at 100 steps. Lists
+  share the task objects that did not change. It cannot drift from the reducer; the price is memory, bounded
+  by the cap. The history is not stored, so it is empty after a reload.
+- **A drag is one `moved` action**, so one undo step. When a filter hides tasks, `moveTargetIndex` turns a
+  position in the visible list into a position in the full list.
 
 ### Stored data
 
 `localStorage` holds `{ "version": 3, "tasks": [...] }` under the key `todo-react-app:tasks`. Version 1 was a
 bare array of `{ id, text, done? }`; version 2 added priority and due date; version 3 adds tags.
-[`migrate`](src/storage.ts) reads the three,
-repairs invalid fields, drops unreadable items, and is tested on each shape. A value it does not recognise,
-for example one written by a newer version, is copied to `todo-react-app:tasks:unreadable` before the app
-starts from an empty list. If that copy fails because the storage is full, or if reading itself fails, the app
-does not write at all: it shows a notice, works in memory for the session and leaves the stored value as it was.
 
-Every pure module has unit tests next to it (`src/*.test.ts`).
+- **One tolerant reader instead of a chain of migrations.** Each version only added fields, so `migrate`
+  reads the three shapes with the same code: a missing or invalid field gets its default, an unreadable item
+  is dropped, the others are kept in order.
+- **An unknown value is not overwritten by the app's own list.** A value `migrate` does not recognise, for example one written by a
+  newer version, is copied to `todo-react-app:tasks:unreadable` before the app starts from an empty list. If
+  that copy fails because the storage is full, or if reading itself fails, `openTaskStore` becomes read-only:
+  the app shows a notice, works in memory for the session and leaves the stored value as it was. Only one copy
+  is kept: a second unknown value replaces the first.
+- **The 200-character limit lives in the logic**, in `normalizeText`, applied by the reducer and by `migrate`.
+  It counts graphemes with `Intl.Segmenter`, so an emoji or an accented letter is never cut in two. The fields
+  carry no `maxLength`: that attribute counts UTF-16 units, so it can split a multi-code-point emoji and disagree with
+  the limit the logic applies.
+
+### Interface
+
+- **Quick entry is a hand-written parser**, not a date library: four kinds of token and a short list of date
+  words. The rules were chosen so that an ambiguous line keeps its words as text rather than guessing.
+- **Reordering uses Pointer Events** rather than HTML drag and drop or a library: one code path for mouse, pen
+  and touch, and the arrow keys on the same handle ([`useReorder.ts`](src/useReorder.ts)).
+- **The service worker is written by hand** and completed at build time, rather than generated by a PWA
+  plugin: the need is only to store the built files and serve them. On a first visit it takes control of the open page at
+  once. An update waits (no `skipWaiting`) until every tab running the previous version is closed, so two
+  versions of the app never mix; the cost is that an update does not show while a tab stays open.
+- **Plain CSS with custom properties**, system fonts, no CSS framework and no font download.
+
+### Tooling
+
+- TypeScript in strict mode with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`; ESLint with the
+  type-aware `strictTypeChecked` rules and the React hooks rules.
+- TypeScript is pinned to 6.0 because `typescript-eslint` 8 does not accept TypeScript 7 yet.
+- Every change of 2026 went through a pull request merged with a merge commit, and CI has run on each one since
+  the second. The two commits of 2022 are still at the root of the history.
 
 ## Accessibility
 
@@ -126,21 +184,12 @@ Every pure module has unit tests next to it (`src/*.test.ts`).
   hides tasks. The sentences come from a pure function,
   [`describeChange`](src/announce.ts).
 - Checked automatically with axe (WCAG 2.0, 2.1 and 2.2 A and AA rules, plus best practices): no violation on
-  the empty list, a filled list, a task being edited, an empty search result, the shortcuts dialog and the read-only storage notice, at 375
-  and 1280 px, with the light and the dark colour scheme requested.
+  the empty list, a filled list, a task being edited, an empty search result, the shortcuts dialog and the
+  read-only storage notice, at 375 and 1280 px, in the light and in the dark theme.
 - Lighthouse: 100 in accessibility and 100 in best practices, on the mobile and the desktop profile.
   Reports and commands are in [`docs/lighthouse`](docs/lighthouse).
 
 Not tested with a real screen reader: the announcements are checked through the DOM only.
-
-## Tests
-
-| Kind | Where | What |
-| --- | --- | --- |
-| Unit (Vitest) | `src/*.test.ts` | The pure modules: reducer, history, filters, storage format, quick entry, shortcuts, announcements |
-| End to end (Playwright, Chromium) | `e2e/*.spec.ts` | The production build in a real browser: main flows, keyboard-only flow, stored formats, offline start, axe |
-
-Both run in CI on every pull request, with lint, type check and build.
 
 ## Offline
 
@@ -158,6 +207,32 @@ The build writes a service worker, `dist/sw.js`: the list of built files and a h
 The demo is deployed to GitHub Pages by [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) on each
 push to `main`, after lint, types and tests.
 
+## Tests
+
+| Kind | Where | What |
+| --- | --- | --- |
+| Unit (Vitest) | `src/*.test.ts` | The pure modules: reducer, history, filters, storage format, quick entry, shortcuts, announcements |
+| End to end (Playwright, Chromium) | `e2e/*.spec.ts` | The production build in a real browser: main flows, keyboard-only flow, stored formats, offline start, axe, layout and themes |
+
+Both run in CI on every pull request, with lint, type check and build.
+
+## Run it
+
+Requires Node.js `^22.13.0`, `^24.0.0` or `>=26.0.0`: the versions accepted by Vite 8, Vitest 5 and ESLint 10
+together. CI runs on Node 22 and 24.
+
+```bash
+npm install
+npm start          # development server, prints the local URL
+npm run build      # production build in dist/
+npm run preview    # serves the production build
+npm test           # unit tests (Vitest)
+npm run lint       # ESLint, type-aware rules
+npm run typecheck  # tsc --noEmit, strict mode
+npm run check      # lint, types, tests and build, as in CI
+npm run e2e        # end-to-end tests (Playwright); first run: npx playwright install chromium
+```
+
 ## What changed from the 2022 version
 
 | 2022 | Now |
@@ -172,11 +247,12 @@ push to `main`, after lint, types and tests.
 | No keyboard shortcuts | One-line quick entry and keyboard shortcuts |
 | Run locally only | Installable, works offline, deployed to GitHub Pages |
 | JavaScript, no tests, no CI | TypeScript in strict mode, unit and end-to-end tests, lint and CI on every pull request |
+| Basic styling, one fixed layout | Responsive layout, dark theme, visible focus, reduced motion respected |
 | Default Create React App README | This file |
 
 ## Known limits
 
-- End-to-end tests run in Chromium only.
+- End-to-end tests run in Chromium only. Dragging by touch is tested with emulated touch events, not on a real device.
 - No test with a real screen reader.
 - Quick entry reads English words only, and dates only as `YYYY-MM-DD`.
 - The undo history is kept in memory: it is empty after a reload.
@@ -185,9 +261,7 @@ push to `main`, after lint, types and tests.
 - Tasks live in one browser profile; there is no sync between devices.
 - After a deployment, an open tab keeps the previous version until every tab of the app is closed.
 - If `localStorage` is unavailable, the app works for the session and nothing is saved.
+- If a save fails later, for example because the storage became full, the change stays in memory and no notice
+  is shown.
 - The "Overdue" label is computed when the list is drawn: a tab left open past midnight updates on the next
   change.
-
-## Roadmap
-
-A visual pass: typography, spacing, dark mode.

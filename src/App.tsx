@@ -164,7 +164,20 @@ function App() {
   return (
     <main className="App">
       <header className="appHeader">
-        <h1>To-do list</h1>
+        <h1>
+          <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+            <rect width="32" height="32" rx="8" fill="var(--accent-fill)" />
+            <path
+              d="M9 16.5l4.5 4.5L23 11.5"
+              fill="none"
+              stroke="#fff"
+              strokeWidth="3.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          To-do list
+        </h1>
         <button
           type="button"
           className="secondary"
@@ -253,9 +266,17 @@ function App() {
       </p>
 
       {tasks.length === 0 ? (
-        <p className="empty">Nothing to do yet. Add your first task above.</p>
+        <div className="empty">
+          <p className="emptyTitle">Nothing to do yet.</p>
+          <p>
+            Type a task above and press <kbd>Enter</kbd>. Press <kbd>?</kbd> for the shortcuts.
+          </p>
+        </div>
       ) : visible.length === 0 ? (
-        <p className="empty">No task matches the current filter.</p>
+        <div className="empty">
+          <p className="emptyTitle">No task matches the current filter.</p>
+          <p>Change the search or show all tasks.</p>
+        </div>
       ) : (
         <ul className="list" aria-label="Tasks">
           {visible.map((task, index) => (
@@ -271,6 +292,11 @@ function App() {
           ))}
         </ul>
       )}
+
+      <footer className="appFooter">
+        Your tasks stay in this browser and the app works offline.{" "}
+        <a href="https://github.com/stephane-boulanger/todo-react-app">Source on GitHub</a>
+      </footer>
 
       <p className="visuallyHidden" role="status" aria-live="polite" aria-atomic="true">
         {announcement.text}
