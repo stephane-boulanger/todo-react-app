@@ -130,3 +130,39 @@ test("reorders with the mouse, as one undo step", async ({ page }) => {
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(todo.texts).toHaveText(["Alpha", "Bravo", "Charlie", "Delta"]);
 });
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } });
+
+  test("reorders with a finger, as one undo step", async ({ page }) => {
+    const todo = new TodoPage(page);
+    await todo.open();
+    await todo.add("Alpha", "Bravo", "Charlie", "Delta");
+
+    const from = await todo.handle("Alpha").boundingBox();
+    const to = await todo.handle("Charlie").boundingBox();
+    if (from === null || to === null) throw new Error("handles not found");
+    const x = from.x + from.width / 2;
+    const start = from.y + from.height / 2;
+    const end = to.y + to.height / 2;
+
+    // Real touch events through the DevTools protocol: page.touchscreen only knows how to tap.
+    const client = await page.context().newCDPSession(page);
+    const touch = (type: string, y?: number) =>
+      client.send("Input.dispatchTouchEvent", {
+        type: type as "touchStart",
+        touchPoints: y === undefined ? [] : [{ x, y }],
+      });
+    await touch("touchStart", start);
+    for (let step = 1; step <= 8; step += 1) await touch("touchMove", start + ((end - start) * step) / 8);
+    await expect(todo.row("Charlie")).toHaveClass(/dropAfter/);
+    await touch("touchEnd");
+    await expect(todo.texts).toHaveText(["Bravo", "Charlie", "Alpha", "Delta"]);
+
+    // The page did not scroll under the finger.
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(todo.texts).toHaveText(["Alpha", "Bravo", "Charlie", "Delta"]);
+  });
+});
