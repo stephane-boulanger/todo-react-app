@@ -5,8 +5,8 @@
 [![CI](https://github.com/stephane-boulanger/todo-react-app/actions/workflows/ci.yml/badge.svg)](https://github.com/stephane-boulanger/todo-react-app/actions/workflows/ci.yml)
 
 A to-do list built with React and TypeScript. I wrote the first version in November 2022 as a learning exercise
-(two commits, Create React App) and picked it up again in December 2026 to finish it properly.
-The 2022 commits are kept as they were; everything after them is the 2026 rework.
+(two commits, Create React App), then reworked it from end to end.
+The 2022 commits are kept as they were; everything after them is the rework.
 
 ![The to-do list on a wide screen, light theme](docs/screenshots/after-1440.png)
 
@@ -167,7 +167,7 @@ bare array of `{ id, text, done? }`; version 2 added priority and due date; vers
 - TypeScript in strict mode with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`; ESLint with the
   type-aware `strictTypeChecked` rules and the React hooks rules.
 - TypeScript is pinned to 6.0 because `typescript-eslint` 8 does not accept TypeScript 7 yet.
-- Every change of 2026 went through a pull request merged with a merge commit, and CI has run on each one since
+- Every change of the rework went through a pull request merged with a merge commit, and CI has run on each one since
   the second. The two commits of 2022 are still at the root of the history.
 
 ## Accessibility
