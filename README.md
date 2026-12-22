@@ -166,8 +166,8 @@ bare array of `{ id, text, done? }`; version 2 added priority and due date; vers
 - TypeScript in strict mode with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`; ESLint with the
   type-aware `strictTypeChecked` rules and the React hooks rules.
 - TypeScript is pinned to 6.0 because `typescript-eslint` 8 does not accept TypeScript 7 yet.
-- Every change since then went through a pull request merged with a merge commit, and CI has run on each one since
-  the second. The two commits of 2022 are still at the root of the history.
+- The two commits of 2022 are still at the root of the history. Every change since then went through a pull request
+  merged with a merge commit, and CI has run on each one since the second.
 
 ## Accessibility
 
