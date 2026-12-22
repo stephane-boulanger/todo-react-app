@@ -4,9 +4,8 @@
 
 [![CI](https://github.com/stephane-boulanger/todo-react-app/actions/workflows/ci.yml/badge.svg)](https://github.com/stephane-boulanger/todo-react-app/actions/workflows/ci.yml)
 
-A to-do list built with React and TypeScript. I wrote the first version in November 2022 as a learning exercise
-(two commits, Create React App), then reworked it from end to end.
-The 2022 commits are kept as they were; everything after them is the rework.
+A to-do list built with React and TypeScript. I started it in November 2022 as a learning exercise
+with Create React App, and have since rebuilt it in TypeScript. The original commits are still in the history.
 
 ![The to-do list on a wide screen, light theme](docs/screenshots/after-1440.png)
 
@@ -77,7 +76,7 @@ last 120 ms and are switched off when the system asks for reduced motion. On tou
 fields are at least 44 px high; the checkbox stays 24 px. Under 480 px the Add button goes below the entry field. Colours, radius and speed are CSS custom properties in [`src/index.css`](src/index.css); there is no
 CSS framework.
 
-Before and after the visual pass, same data, same browser:
+Before and after the redesign, same data, same browser:
 
 | Width | Before | After |
 | --- | --- | --- |
@@ -167,8 +166,8 @@ bare array of `{ id, text, done? }`; version 2 added priority and due date; vers
 - TypeScript in strict mode with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`; ESLint with the
   type-aware `strictTypeChecked` rules and the React hooks rules.
 - TypeScript is pinned to 6.0 because `typescript-eslint` 8 does not accept TypeScript 7 yet.
-- Every change of the rework went through a pull request merged with a merge commit, and CI has run on each one since
-  the second. The two commits of 2022 are still at the root of the history.
+- The two commits of 2022 are still at the root of the history. Every change since then went through a pull request
+  merged with a merge commit, and CI has run on each one since the second.
 
 ## Accessibility
 
