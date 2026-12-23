@@ -4,15 +4,18 @@
 
 [![CI](https://github.com/stephane-boulanger/todo-react-app/actions/workflows/ci.yml/badge.svg)](https://github.com/stephane-boulanger/todo-react-app/actions/workflows/ci.yml)
 
-A to-do list built with React and TypeScript. I started it in November 2022 as a learning exercise
-with Create React App, and have since rebuilt it in TypeScript. The original commits are still in the history.
+**Type `Call the bank tomorrow !high #admin`. The task gets its date, its priority and its tag, with no AI and no server.**
+
+A to-do list built with React and TypeScript. I started it in November 2022 as a learning exercise with Create React App, the
+year I took the full-stack bootcamp of Le Reacteur, and have since rebuilt it in TypeScript. The original commits are still
+in the history.
 
 ![The to-do list on a wide screen, light theme](docs/screenshots/after-1440.png)
 
 ## What it does today
 
-- Add a task in one line: `Call the bank tomorrow !high #admin` becomes the task "Call the bank", due tomorrow,
-  high priority, tagged `admin`. A preview under the field shows how the line is read before you add it.
+- Add a task in one line: the example above becomes the task "Call the bank", due tomorrow, high priority, tagged
+  `admin`. A preview under the field shows how the line is read before you add it.
   Empty input is ignored; the field is cleared after each task.
 - Mark a task as done, edit its text in place (double-click or the Edit button; Enter saves, Escape cancels),
   or delete it.
