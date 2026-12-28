@@ -44,3 +44,5 @@ npm run check    # lint, types, unit tests and build
 npm run preview  # serves the production build
 npm run e2e      # browser tests; first run: npx playwright install chromium
 ```
+
+Code: [MIT license](LICENSE).
