@@ -4,7 +4,7 @@
 
 ## What it does today
 
-- Add a task in one line: the example above becomes the task "Call the bank", due tomorrow, high priority, tagged
+- Add a task in one line: `Call the bank tomorrow !high #admin` becomes the task "Call the bank", due tomorrow, high priority, tagged
   `admin`. A preview under the field shows how the line is read before you add it.
   Empty input is ignored; the field is cleared after each task.
 - Mark a task as done, edit its text in place (double-click or the Edit button; Enter saves, Escape cancels),

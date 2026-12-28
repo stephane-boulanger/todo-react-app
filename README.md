@@ -16,10 +16,10 @@ delete a task. I have since rebuilt it in TypeScript, with tests. The first comm
 ## What you can do
 
 - **Add a task in one line.** A preview shows how the line is read before you press Enter.
-- **Leave the mouse alone.** `N` writes a task, `/` searches, `?` shows every shortcut. The arrow keys move a
-  task from its handle.
-- **Change your mind.** Undo and redo, up to 100 steps.
-- **Go offline.** After the first visit it works without a network, and it installs like an app.
+- **Work from the keyboard.** `N` starts a new task, `/` searches, `?` shows every shortcut. To move a task, focus its handle and use the
+  arrow keys.
+- **Undo and redo,** up to 100 steps.
+- **Use it offline.** After the first visit it needs no network, and it installs like an app.
 
 ## How it works
 
@@ -41,5 +41,6 @@ Needs Node.js 22.13+, 24 or 26+.
 npm install
 npm start        # development server
 npm run check    # lint, types, unit tests and build
+npm run preview  # serves the production build
 npm run e2e      # browser tests; first run: npx playwright install chromium
 ```
