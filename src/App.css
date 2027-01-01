@@ -427,6 +427,8 @@ kbd {
   .taskMeta select,
   .taskMeta input {
     min-height: 44px;
+    /* iOS zooms the page when a field under 16px gets the focus. */
+    font-size: 1rem;
   }
 }
 
