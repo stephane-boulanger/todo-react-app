@@ -23,11 +23,16 @@ export function formatDay(day: string): string {
 
 export function QuickAdd({ today, inputRef, onAdd }: QuickAddProps) {
   const [value, setValue] = useState("");
+  const [missing, setMissing] = useState(false);
   const entry = parseQuickEntry(value, today);
 
-  const submit = (event: SyntheticEvent) => {
+  const submit = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (entry.text === "") return;
+    if (entry.text === "") {
+      setMissing(true);
+      event.currentTarget.querySelector("input")?.focus();
+      return;
+    }
     onAdd(entry);
     setValue("");
   };
@@ -43,6 +48,7 @@ export function QuickAdd({ today, inputRef, onAdd }: QuickAddProps) {
         value={value}
         onChange={(event) => {
           setValue(event.target.value);
+          setMissing(false);
         }}
         placeholder="Pay rent friday !high #home"
         autoComplete="off"
@@ -52,6 +58,7 @@ export function QuickAdd({ today, inputRef, onAdd }: QuickAddProps) {
       <p id="new-task-preview" className="preview">
         {entry.text === "" ? (
           <span>
+            {missing && <strong role="alert">Type a task first. </strong>}
             End with <kbd>today</kbd>, <kbd>tomorrow</kbd>, a weekday or a date like{" "}
             <kbd>2027-01-15</kbd>; add <kbd>!high</kbd> or <kbd>!low</kbd> and <kbd>#tags</kbd>.
           </span>

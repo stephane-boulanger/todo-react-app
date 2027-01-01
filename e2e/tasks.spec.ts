@@ -35,6 +35,9 @@ test("ignores empty input and cuts a very long one", async ({ page }) => {
   await todo.open();
   await todo.add("", "    ");
   await expect(todo.rows).toHaveCount(0);
+  await page.getByRole("button", { name: "Add Task" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Type a task first.");
+  await expect(page.getByPlaceholder(/Pay rent/)).toBeFocused();
 
   await todo.add("W".repeat(501));
   expect((await todo.texts.first().textContent())?.length).toBe(200);
